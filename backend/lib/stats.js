@@ -2,6 +2,7 @@ const MJ = require('./scoring');
 const prisma = require('../db');
 const { nameKey } = require('./names');
 const { seasonFor } = require('./seasons');
+const { sumFor } = require('./rewards');
 const { placeName, placeKey } = require('./places');
 
 const isWin = r => r.outcome === 'self' || r.outcome === 'discard';
@@ -163,7 +164,7 @@ async function profileFor(userId, when = {}, { season, places } = {}) {
     trend, games: games.slice(0, 50),
     opponents: [...opponents.values()].sort((a, b) => b.games - a.games),
     ...(places ? { places: [...atPlace.values()].map(p => { const f = finish(p.tally); return { name: p.name, games: f.gamesPlayed, winRate: f.winRate, points: f.netPoints }; }).sort((a, b) => b.games - a.games) } : {}),
-    ...(season ? { season: seasonFor(season.year, matches, season.calendar.month) } : {}),
+    ...(season ? { season: seasonFor(season.year, matches, season.calendar.month, await sumFor(userId, season.year)) } : {}),
     links: myLinks.map(l => ({ id: l.id, name: l.name, owner: l.owner.name, own: l.ownerId === userId, games: gamesPerLink.get(l.id) || 0 })),
   };
 }
@@ -173,7 +174,8 @@ async function seasonsFor(userId, calendar) {
   const { matches } = await matchesOf(userId);
   const byYear = new Map();
   for (const m of matches) { const y = calendar.year(m.session.startedAt); if (!byYear.has(y)) byYear.set(y, []); byYear.get(y).push(m); }
-  return [...byYear].sort((a, b) => b[0] - a[0]).map(([year, own]) => { const { achievements, ...s } = seasonFor(year, own, calendar.month); return { ...s, special: achievements[0].done }; });
+  const extra = new Map((await prisma.xpAward.groupBy({ by: ['year'], where: { userId }, _sum: { points: true } })).map(x => [x.year, x._sum.points]));
+  return [...byYear].sort((a, b) => b[0] - a[0]).map(([year, own]) => { const { achievements, ...s } = seasonFor(year, own, calendar.month, extra.get(year) || 0); return { ...s, special: achievements[0].done }; });
 }
 
-module.exports = { ownerStats, profileFor, seasonsFor, totalsOf };
+module.exports = { matchesOf, ownerStats, profileFor, seasonsFor, totalsOf };

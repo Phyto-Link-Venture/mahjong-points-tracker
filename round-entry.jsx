@@ -27,6 +27,7 @@ function RoundEntry({ fanAi, t, settings, players, dealerIdx, initial, onSave, o
   const [penaltyPoints, setPenaltyPoints] = useStateRE(initial?.penaltyPoints ?? 10);
   const [notes, setNotes] = useStateRE(initial?.notes || "");
   const [simplePays, setSimplePays] = useStateRE(initial?.simple?.winnerPays || {});
+  const [hand, setHand] = useStateRE(initial?.hand || []);   // for the hand collection, never used for points
   const [showFanHelper, setShowFanHelper] = useStateRE(false);
   const [openLoserPicker, setOpenLoserPicker] = useStateRE(null);
 
@@ -87,6 +88,7 @@ function RoundEntry({ fanAi, t, settings, players, dealerIdx, initial, onSave, o
       penaltyIdx: outcome === 'penalty' ? penaltyIdx : null,
       penaltyPoints: Number(penaltyPoints),
       ...(outcome === 'draw' && N === 3 ? { nextDealerIdx } : {}),
+      hand: outcome === 'self' || outcome === 'discard' ? hand : [],
       simpleMode,
       simple: simpleMode ? { winnerPays: simplePays } : null,
       notes,
@@ -303,6 +305,7 @@ function RoundEntry({ fanAi, t, settings, players, dealerIdx, initial, onSave, o
             </div>
           )}
 
+          {(outcome === 'self' || outcome === 'discard') && winnerIdx != null && <HandPicker t={t} mode={N} hand={hand} setHand={setHand} />}
           {/* Bonuses (also on draw — flies, kongs etc are in-game value) */}
           {outcome !== 'penalty' && (
             <div style={{ marginBottom: 18 }}>
@@ -401,7 +404,7 @@ function RoundEntry({ fanAi, t, settings, players, dealerIdx, initial, onSave, o
           seat={winnerIdx != null ? MJ.seatWind(winnerIdx, dealerIdx, N) + 1 : 1}
           t={t}
           settings={settings}
-          onUse={(f) => { setFan(f); setShowFanHelper(false); }}
+          onUse={(f, keys) => { setFan(f); if (keys.length) setHand(keys); setShowFanHelper(false); }}
           onClose={() => setShowFanHelper(false)}
         />
       )}

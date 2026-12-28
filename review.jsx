@@ -1,7 +1,7 @@
 // Review screen — table + cards
 const { useState: useStateRv } = React;
 
-function Review({ t, settings, players, rounds, onEdit, onDelete, onClose }) {
+function Review({ t, settings, players, rounds, onEdit, onDelete, onClose, uploadPhoto }) {
   const [view, setView] = useStateRv('table');
   const N = settings.mode;
   const seatLabels = N === 3 ? [t.east, t.south, t.west] : [t.east, t.south, t.west, t.north];
@@ -115,6 +115,7 @@ function Review({ t, settings, players, rounds, onEdit, onDelete, onClose }) {
                     </div>
                     {r.notes && <div className="round-card-note">"{r.notes}"</div>}
                     <div className="round-card-actions">
+                      {r.winnerIdx != null && <PhotoAdd t={t} upload={uploadPhoto} roundId={r.id} />}
                       <button className="icon-btn" onClick={() => onEdit(idx)}><span className="ico">✎</span>{t.edit}</button>
                       <button className="icon-btn danger" onClick={() => onDelete(idx)}><span className="ico">×</span>{t.delete}</button>
                     </div>

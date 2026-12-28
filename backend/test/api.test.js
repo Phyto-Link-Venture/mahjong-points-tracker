@@ -347,3 +347,175 @@ test('location: optional, private, removable; seasons follow the calendar year',
   assert.ok(log.length > 2 && !JSON.stringify(log).includes('Ming house'), 'the permanent log never holds the place');
   assert.equal((await call('GET', '/profile', { token: c })).data.profile.gamesPlayed, 0);
 });
+
+test('insights: rivals, pair, review, records and hands only use matches I sat in', async () => {
+  const [a, b, c, stranger] = [await register('Ann'), await register('Ben'), await register('Cat'), await register('Other')];
+  const at = Date.parse('2026-05-01T12:00:00Z');
+  // Ben feeds Ann ten times, Cat self-draws once with a special hand
+  const rounds = [...Array.from({ length: 10 }, () => ron(0, 1)), { ...self(2, 10), hand: ['thirteenOrphans', 'nonsense'] }];
+  await call('POST', '/sessions', { token: a, body: game('ins1', ['Ann', 'Ben', 'Cat'], rounds, at) });
+  await call('POST', '/sessions', { token: a, body: game('ins2', ['Ann', 'Ben', 'Cat'], [self(1)], at + 864e5) });
+  for (const [token, name] of [[a, 'Ann'], [stranger, 'Other']]) await call('POST', '/links/self', { token, body: { name } });
+  await call('POST', '/sessions', { token: stranger, body: game('ins3', ['Ann', 'Other', 'Zed'], [self(1, 9)], at) });
+  const { status, data } = await call('GET', '/insights?tz=Asia/Kuala_Lumpur', { token: a });
+  assert.equal(status, 200);
+  assert.deepEqual(data.people.map(p => p.name).sort(), ['Ann', 'Ben', 'Cat']);
+  assert.equal(data.people[0].me, true);
+  assert.equal(data.atm.name, 'Ben'); assert.equal(data.atm.fedMe, 10);
+  assert.equal(data.nemesis.name, 'Cat'); assert.ok(data.nemesis.net < 0);
+  assert.deepEqual(data.years, [2026]);
+  assert.equal(data.records.find(r => r.key === 'run').value, 10);
+  const orphans = data.hands.find(h => h.key === 'thirteenOrphans');
+  assert.deepEqual([orphans.mine, orphans.all, orphans.firstBy], [0, 1, 'Cat']);
+  assert.equal(data.hands.length, 20);
+  const ben = data.people.find(p => p.name === 'Ben').key;
+  const { pair } = (await call('GET', `/insights/pair?a=${data.me}&b=${ben}`, { token: a })).data;
+  assert.equal(pair.games, 2); assert.equal(pair.b.fed, 10); assert.equal(pair.a.wins, 10);
+  assert.equal(pair.a.above + pair.b.above <= 2, true);
+  const { review } = (await call('GET', '/insights/review?season=2026', { token: a })).data;
+  assert.equal(review.games, 2); assert.equal(review.wins, 10); assert.equal(review.atm.name, 'Ben');
+  const profile = (await call('GET', '/profile?season=2026&tz=Asia/Kuala_Lumpur', { token: a })).data.profile;
+  assert.equal(review.points, profile.netPoints); assert.equal(review.firsts, profile.firstPlaces);
+  assert.equal((await call('GET', '/insights/review?season=2031', { token: a })).status, 404);
+  assert.equal((await call('GET', '/insights/pair?a=x&b=y', { token: a })).status, 400);
+  assert.equal((await call('GET', `/insights/pair?a=${data.me}&b=${ben}`, { token: stranger })).status, 404);
+  assert.equal((await call('GET', '/insights')).status, 401);
+  assert.equal((await call('GET', '/insights/records?not=ins1-' + run, { token: a })).data.matches, 1);
+});
+
+test('photos are only for the players of that match', async () => {
+  const [a, b, c] = [await register('Pa'), await register('Pb'), await register('Pc')];
+  const r1 = self(0), gid = `ph-${run}`;
+  await call('POST', '/sessions', { token: a, body: { ...game('ph', ['Pa', 'Pb', 'Pd'], [r1]), id: gid } });
+  const image = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(400, 7)]).toString('base64');
+  const add = (token, extra) => call('POST', '/photos', { token, body: { sessionId: gid, roundId: r1.id, image, thumb: image, ...extra } });
+  assert.equal((await add(b)).status, 404);   // not linked yet
+  const invite = (await call('POST', '/links/invites', { token: a, body: { name: 'Pb' } })).data.invite.token;
+  await call('POST', `/links/invites/${invite}/claim`, { token: b });
+  const own = await add(a, { caption: 'wow' }), hers = await add(b);
+  assert.equal(own.status, 200); assert.equal(hers.status, 200);
+  assert.equal((await add(a, { roundId: 'nope' })).status, 404);
+  assert.equal((await add(a, { image: Buffer.alloc(400, 1).toString('base64') })).status, 400);
+  assert.equal((await add(a, { image: Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe1]), Buffer.from('Exif\0\0'), Buffer.alloc(400)]).toString('base64') })).status, 400);
+  assert.equal((await add(a)).status, 200);
+  assert.equal((await add(a)).status, 409);   // three per round
+  const list = (await call('GET', '/photos', { token: b })).data.photos;
+  assert.equal(list.length, 3); assert.deepEqual([list[0].winner, list[0].round], ['Pa', 1]);
+  assert.equal(list.find(p => p.id === own.data.photo.id).canDelete, false);
+  const id = own.data.photo.id;
+  assert.equal((await call('GET', `/photos/${id}`, { token: b })).status, 200);
+  assert.equal((await call('GET', `/photos/${id}`, { token: c })).status, 404);
+  assert.equal((await call('GET', '/photos', { token: c })).data.photos.length, 0);
+  assert.equal((await call('GET', `/photos/${id}`)).status, 401);
+  assert.equal((await call('DELETE', `/photos/${id}`, { token: b })).status, 404);
+  assert.equal((await call('DELETE', `/photos/${hers.data.photo.id}`, { token: a })).status, 200);   // the scorekeeper may
+  assert.equal((await call('GET', `/photos/${hers.data.photo.id}`, { token: b })).status, 404);
+  const { secret } = (await call('POST', '/keys', { token: a, body: { name: 'k' } })).data;
+  assert.ok(secret); assert.equal((await call('GET', '/photos', { token: secret })).status, 403);
+  // photos never change the match itself, and disappear with it from the wall
+  assert.equal((await call('GET', '/sessions?limit=1', { token: a })).data.sessions[0].rounds.length, 1);
+  await call('DELETE', `/sessions/${gid}`, { token: a });
+  assert.equal((await call('GET', '/photos', { token: b })).data.photos.length, 0);
+});
+
+test('clubs: matches, belt, rewards once, titles, privacy', async () => {
+  const people = {}; for (const n of ['Ga', 'Gb', 'Gc', 'Gx']) people[n] = (await call('POST', '/auth/register', { body: { email: `${n}-${run}@example.com`, password: 'secret1', name: n } })).data;
+  const [a, b, c, x] = Object.values(people).map(p => p.token), id = n => people[n].user.id;
+  for (const other of [b, c]) { const { code } = (await call('GET', '/friends', { token: a })).data; await call('POST', '/friends', { token: other, body: { code } }); }
+  for (const r of (await call('GET', '/friends', { token: a })).data.incoming) await call('POST', `/friends/${r.id}/accept`, { token: a });
+  const gid = (await call('POST', '/groups', { token: a, body: { name: '周五麻将', icon: '🐉' } })).data.id;
+  assert.equal((await call('POST', `/groups/${gid}/members`, { token: a, body: { userId: id('Gx') } })).status, 403);   // not a friend
+  assert.equal((await call('POST', `/groups/${gid}/members`, { token: a, body: { userId: id('Gb') } })).status, 200);
+  const code = (await call('GET', `/groups/${gid}`, { token: a })).data.group.code;
+  assert.equal((await call('POST', '/groups/join', { token: c, body: { code: 'WRONG123' } })).status, 404);
+  assert.equal((await call('POST', '/groups/join', { token: c, body: { code } })).status, 200);
+  assert.equal((await call('GET', `/groups/${gid}`, { token: x })).status, 404);
+  const now = Date.now(), ids = ['Ga', 'Gb', 'Gc'].map(id), s2 = { ...settings, playerIds: ids, done: true };
+  const last = new Date(now); last.setDate(1); last.setMonth(last.getMonth() - 1); last.setDate(15);
+  const put = (n, rounds, at) => call('POST', '/sessions', { token: a, body: { ...game(n, ['Ga', 'Gb', 'Gc'], rounds, at), settings: s2 } });
+  await put('gm1', [self(0), self(0)], last.getTime());   // Ga is best last month: this month's boss
+  await put('gm2', Array.from({ length: 20 }, () => self(1, 10)), now - 1000);
+  const before = (await call('GET', '/sessions', { token: a })).data.sessions.map(s => s.rounds);
+  let d = (await call('GET', `/groups/${gid}?tz=Asia/Kuala_Lumpur`, { token: b })).data;
+  assert.equal(d.board.belt.holder.userId, id('Gb')); assert.equal(d.board.belt.holder.beat, id('Ga'));
+  assert.equal(d.board.boss.userId, id('Ga')); assert.deepEqual(d.board.boss.beaten, [id('Gb')]);
+  assert.ok(d.rewards.some(r => r.kind === 'boss' && !r.taken));
+  assert.ok(!JSON.stringify(d).includes('@example.com'));
+  const year = Number(new Intl.DateTimeFormat('en', { timeZone: 'Asia/Kuala_Lumpur', year: 'numeric' }).format(now));
+  const xp = async () => (await call('GET', `/profile?season=${year}&tz=Asia/Kuala_Lumpur`, { token: b })).data.profile.season.xp, xp0 = await xp();
+  const claims = await Promise.all([1, 2, 3].map(() => call('POST', `/groups/${gid}/claim`, { token: b, body: { kind: 'boss' } })));
+  assert.equal(claims.filter(r => r.data.given).length, 1);
+  assert.equal(await xp(), xp0 + 80);
+  assert.equal((await call('POST', `/groups/${gid}/claim`, { token: c, body: { kind: 'boss' } })).status, 409);
+  assert.deepEqual((await call('GET', '/sessions', { token: a })).data.sessions.map(s => s.rounds), before);   // rewards never touch scores
+  await call('POST', `/groups/${gid}/titles`, { token: a, body: { userId: id('Gb'), text: '自摸大王' } });
+  d = (await call('GET', `/groups/${gid}`, { token: b })).data;
+  await call('POST', `/groups/${gid}/titles/${d.titles[0].id}/vote`, { token: c });
+  assert.equal((await call('GET', `/groups/${gid}`, { token: b })).data.titles[0].votes, 2);
+  assert.equal((await call('DELETE', `/groups/${gid}/titles/${d.titles[0].id}`, { token: c })).status, 403);
+  assert.equal((await call('DELETE', `/groups/${gid}/titles/${d.titles[0].id}`, { token: b })).status, 200);
+  assert.equal((await call('PATCH', `/groups/${gid}`, { token: b, body: { name: 'x' } })).status, 403);
+  await call('PATCH', `/groups/${gid}`, { token: a, body: { team: { userId: id('Gc'), side: 1 } } });
+  d = (await call('GET', `/groups/${gid}`, { token: a })).data;
+  assert.deepEqual(d.board.teams.map(s => s.members.length), [1, 2]);
+  await call('DELETE', `/groups/${gid}/members/${id('Ga')}`, { token: a });   // the owner leaves
+  assert.equal((await call('GET', `/groups/${gid}`, { token: b })).data.group.owner, true);
+  assert.equal((await call('GET', `/groups/${gid}`, { token: a })).status, 404);
+});
+
+test('tournament: create, enter results, only players see it', async () => {
+  const [o, z] = [await register('Org'), await register('Zed')];
+  const players = ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map(name => ({ name }));
+  assert.equal((await call('POST', '/tournaments', { token: o, body: { name: 'T', players: players.slice(0, 5), sittings: 2 } })).status, 400);
+  assert.equal((await call('POST', '/tournaments', { token: o, body: { name: 'T', players: [...players.slice(0, 6), { name: 'a' }], sittings: 2 } })).status, 400);
+  const { tournament: t } = (await call('POST', '/tournaments', { token: o, body: { name: '新年杯', players, sittings: 2, prefer: 3 } })).data;
+  assert.equal(t.sittings.length, 2); assert.equal(t.sittings[0].length, 2);
+  assert.equal((await call('GET', `/tournaments/${t.id}`, { token: z })).status, 404);
+  const put = (sitting, table, scores) => call('PUT', `/tournaments/${t.id}/result`, { token: o, body: { sitting, table, scores } });
+  assert.equal((await put(0, 0, [1])).status, 400); assert.equal((await put(9, 0, null)).status, 404);
+  const all = await Promise.all(t.sittings.flatMap((s, i) => s.map((x, j) => put(i, j, x.seats.map((_, k) => (k === 0 ? 30 : -10))))));
+  assert.ok(all.every(r => r.status === 200));
+  const done = (await call('GET', `/tournaments/${t.id}`, { token: o })).data.tournament;
+  assert.equal(done.done, true); assert.equal(done.standings.reduce((n, r) => n + r.played, 0), 14);
+  assert.equal((await call('GET', '/tournaments', { token: o })).data.tournaments.length, 1);
+  assert.equal((await call('GET', '/tournaments', { token: z })).data.tournaments.length, 0);
+});
+
+test('looks: unlocks are decided by the server, revenge pays once a day', async () => {
+  const me = (await call('POST', '/auth/register', { body: { email: `look-${run}@example.com`, password: 'secret1', name: 'Lok' } })).data, token = me.token;
+  let look = (await call('PUT', '/look', { token, body: { color: '#ff0000', flag: '龙', name: '飞龙号', tier: { lion: true, boat: true, mask: true } } })).data.look;
+  assert.deepEqual(look.tier, { lion: false, boat: false, mask: false });
+  const add = (n, w, at) => call('POST', '/sessions', { token, body: { ...game(n, ['Lok', 'R', 'S'], Array.from({ length: 30 }, () => self(w)), at), settings: { ...settings, done: true, revenge: { from: 0, to: 1 }, playerIds: [me.user.id, null, null] } } });
+  await add('rv1', 0, Date.now() - 5000); await add('rv2', 1, Date.now() - 4000); await add('rv3', 0, Date.now() - 3000);
+  const claim = n => call('POST', '/look/revenge', { token, body: { sessionId: `${n}-${run}` } });
+  assert.equal((await claim('rv2')).status, 409);
+  assert.equal((await claim('rv1')).data.given, true);
+  assert.equal((await claim('rv3')).data.given, false);
+  look = (await call('PUT', '/look', { token, body: { flag: '虎' } })).data.look;
+  assert.equal(look.tier.lion, true); assert.equal(look.flag, '虎');
+  assert.equal((await call('GET', '/friends', { token })).data.me.look.flag, '虎');
+});
+
+test('a win shout is only heard by people who shared a match, and can be deleted', async () => {
+  const [a, b, c] = await Promise.all(['a', 'b', 'c'].map(async n => (await call('POST', '/auth/register', { body: { email: `sh${n}-${run}@example.com`, password: 'secret1', name: `Sh${n}` } })).data));
+  const data = 3200, wav = Buffer.alloc(44 + data);
+  wav.write('RIFF', 0); wav.writeUInt32LE(36 + data, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(16000, 24); wav.writeUInt32LE(32000, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(data, 40);
+  const sound = wav.toString('base64');
+  assert.equal((await call('PUT', '/look/shout', { token: b.token, body: { sound: Buffer.alloc(5000).toString('base64') } })).status, 400);
+  assert.equal((await call('PUT', '/look/shout', { token: b.token, body: { sound } })).status, 200);
+  assert.equal((await call('GET', '/look/shout', { token: b.token })).data.sound, sound);
+  const hear = token => call('GET', `/look/shout/${b.user.id}`, { token });
+  assert.equal((await hear(a.token)).status, 404);
+  const { code } = (await call('GET', '/friends', { token: a.token })).data;
+  await call('POST', '/friends', { token: b.token, body: { code } });
+  await call('POST', `/friends/${(await call('GET', '/friends', { token: a.token })).data.incoming[0].id}/accept`, { token: a.token });
+  assert.equal((await hear(a.token)).status, 404, 'being friends is not enough');
+  await call('POST', '/sessions', { token: a.token, body: { ...game('shout', ['Sha', 'Shb', 'X'], [self(0)], Date.now()), settings: { ...settings, playerIds: [a.user.id, b.user.id, null] } } });
+  assert.equal((await hear(a.token)).data.sound, sound);
+  assert.equal((await hear(c.token)).status, 404);
+  assert.equal((await call('GET', `/look/shout/${b.user.id}`)).status, 401);
+  await call('PUT', '/look', { token: b.token, body: { sound: 'own' } });
+  assert.equal((await call('DELETE', '/look/shout', { token: b.token })).status, 200);
+  assert.equal((await call('GET', '/look', { token: b.token })).data.look.sound, 'none');
+  assert.equal((await hear(a.token)).status, 404);
+});

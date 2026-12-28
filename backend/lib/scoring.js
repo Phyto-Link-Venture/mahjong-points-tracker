@@ -259,5 +259,25 @@
     return (playerIdx - dealerIdx + mode) % mode;
   }
 
-  return { seatWind, computeDeltas, computeTotals, dealerForRound, computeDealerIdx, calcSettlement, fanToPoints, effectiveFan, PLAYER_COLORS };
+  // What one match offers for the records board. seat null = the whole table's record.
+  function matchRecords(rounds, settings) {
+    const N = settings.mode, at = new Array(N).fill(0), low = new Array(N).fill(0), run = new Array(N).fill(0), selfs = new Array(N).fill(0);
+    const top = {};
+    const offer = (key, value, seat) => { if (!top[key] || value > top[key].value) top[key] = { key, value, seat }; };
+    rounds.forEach((r, idx) => {
+      computeDeltas(r, settings, computeDealerIdx(rounds, settings, idx)).forEach((v, i) => {
+        at[i] += v || 0; low[i] = Math.min(low[i], at[i]);
+        offer('round', v || 0, i);
+      });
+      if (r.outcome !== 'self' && r.outcome !== 'discard') return;
+      for (let i = 0; i < N; i++) run[i] = i === r.winnerIdx ? run[i] + 1 : 0;
+      offer('run', run[r.winnerIdx], r.winnerIdx);
+      if (r.outcome === 'self') offer('selfs', ++selfs[r.winnerIdx], r.winnerIdx);
+    });
+    at.forEach((v, i) => { offer('match', v, i); if (v > 0) offer('comeback', -low[i], i); });
+    offer('long', rounds.length, null);
+    return Object.values(top);
+  }
+
+  return { matchRecords, seatWind, computeDeltas, computeTotals, dealerForRound, computeDealerIdx, calcSettlement, fanToPoints, effectiveFan, PLAYER_COLORS };
 });

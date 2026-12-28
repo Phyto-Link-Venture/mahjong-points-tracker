@@ -36,6 +36,7 @@ html = html
   .replace('<div id="root"></div>', `<div id="root"></div>\n  <script src="${js}"></script>`);
 if (!html.includes(css) || /babel|unpkg/.test(html)) throw new Error('index.html was not rewritten as expected');
 await writeFile(`${out}/index.html`, html);
+await cp('voice', `${out}/voice`, { recursive: true }).catch(e => { if (e.code !== 'ENOENT') throw e; });   // recorded announcer lines, if there are any
 for (const f of ['manifest.json', 'service-worker.js', 'icon-192.png', 'icon-512.png']) await cp(f, `${out}/${f}`);
 
 await rm('dist.old', { recursive: true, force: true });

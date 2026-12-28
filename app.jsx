@@ -68,6 +68,8 @@ function App() {
   const [addCode, setAddCode] = useStateA(addFromHash);
   const [friends, setFriends] = useStateA(null);
   const [showMore, setShowMore] = useStateA(false);
+  const [preset, setPreset] = useStateA(null);   // seats prepared by a tournament or a revenge match
+  const [extra, setExtra] = useStateA(null);     // replay, news, treat, tv, guide or fx
   const [statsTab, setStatsTab] = useStateA('me');
   const [statsNotice, setStatsNotice] = useStateA('');
   const [authNotice, setAuthNotice] = useStateA('');
@@ -84,6 +86,18 @@ function App() {
   const live = React.useRef({});
   live.current = { settings, players, rounds, backendSessionId, authToken, authUser, t };
 
+  useEffectA(() => {
+    const onSetup = e => {
+      const go = () => { setPreset({ ...e.detail, key: Date.now() }); setShowStats(false); };
+      const now = live.current;
+      if (!now.settings) return go();
+      setShowStats(false);
+      setConfirm({ msg: !now.rounds.length ? now.t.confirmResetEmpty : now.authUser ? now.t.confirmReset : now.t.confirmResetSignedOut, onYes: () => { if (clearGame()) go(); } });
+    };
+    const onLook = () => reloadFriends().catch(() => {});
+    window.addEventListener('mj-setup', onSetup); window.addEventListener('mj-look', onLook);
+    return () => { window.removeEventListener('mj-setup', onSetup); window.removeEventListener('mj-look', onLook); };
+  }, []);
   useEffectA(() => {
     const onHash = () => { setClaimToken(claimFromHash()); setAddCode(addFromHash()); };
     window.addEventListener('hashchange', onHash);
@@ -266,6 +280,12 @@ function App() {
     }
   }
 
+  // Photos belong to a saved round, so the match is sent first
+  async function uploadPhoto(roundId, image, thumb) {
+    if (syncJob.current.saved?.rounds !== live.current.rounds) await mjApi('/sessions', { token: live.current.authToken, method: 'POST', body: sessionBody(live.current) });
+    await mjApi('/photos', { token: live.current.authToken, method: 'POST', body: { sessionId: live.current.backendSessionId, roundId, image, thumb }, signal: AbortSignal.timeout(60000) });
+  }
+
   function saveAgain() {
     const id = mjNewId();
     live.current.backendSessionId = id; setBackendSessionId(id);
@@ -278,7 +298,7 @@ function App() {
     if (!now.settings || now.rounds.length === 0) return true;
     let owner = now.authUser?.id || null;
     try { owner = owner || localStorage.getItem(LAST_USER_KEY); } catch {}
-    if (!mjOutbox.add(owner, sessionBody(now))) { setSyncStatus('error'); return false; }
+    if (!mjOutbox.add(owner, sessionBody({ ...now, settings: { ...now.settings, done: true } }))) { setSyncStatus('error'); return false; }
     if (now.authUser) mjOutbox.drain(now.authUser.id, now.authToken).catch(() => {});
     return true;
   }
@@ -312,9 +332,11 @@ function App() {
       pointValue: cfg.pointValue || 0.10,
       startedAt: Date.now(),
     };
+    const once = { fun: cfg.fun, looks: cfg.looks?.some(Boolean) ? cfg.looks : undefined, handicap: cfg.handicap, revenge: cfg.revenge, tournament: cfg.tournament };   // this match only
     const place = cfg.place || undefined;   // only with this match, never remembered for the next one
     try { localStorage.setItem(LAST_SETTINGS_KEY, JSON.stringify({ ...newSettings, names: cfg.names })); } catch {}
-    setSettings({ ...newSettings, place });
+    setSettings({ ...newSettings, ...once, place });
+    setPreset(null); window.mjSpeak?.('start');
     setPlayers(cfg.names);
     setRounds([]);
     setBackendSessionId(mjNewId());
@@ -326,15 +348,17 @@ function App() {
   function newSession() {
     setConfirm({
       msg: !rounds.length ? t.confirmResetEmpty : authUser ? t.confirmReset : t.confirmResetSignedOut,
-      onYes: () => {
-        if (!keepCurrentGame()) return;
-        setSettings(null); setPlayers([]); setRounds([]);
-        setBackendSessionId(null); setSyncStatus(null); setSessionShared(false);
-        setShowSummary(false);
-        setView('setup');
-        try { localStorage.removeItem(STORAGE_KEY); } catch {}
-      },
+      onYes: clearGame,
     });
+  }
+  function clearGame() {
+    if (!keepCurrentGame()) return false;
+    setSettings(null); setPlayers([]); setRounds([]);
+    setBackendSessionId(null); setSyncStatus(null); setSessionShared(false);
+    setShowSummary(false);
+    setView('setup');
+    try { localStorage.removeItem(STORAGE_KEY); } catch {}
+    return true;
   }
 
   function rematch() {
@@ -345,10 +369,11 @@ function App() {
     setSyncStatus(null);
     setSessionShared(false);
     setShowSummary(false);
-    setSettings(prev => ({ ...prev, startedAt: Date.now(), shared: false, watchCode: undefined, sessionNotes: undefined }));
+    setSettings(prev => ({ ...prev, startedAt: Date.now(), done: undefined, guesses: undefined, tournament: undefined, fun: true, shared: false, watchCode: undefined, sessionNotes: undefined }));
   }
 
   function saveRound(r) {
+    if (settings.done) setSettings(s => ({ ...s, done: undefined }));
     const edited = editingIdx != null ? rounds[editingIdx] : null;
     const stamped = { ...r, id: edited ? edited.id : 'r' + Date.now(), ts: edited?.ts || Date.now() };
     if (editingIdx != null) {
@@ -423,6 +448,7 @@ function App() {
       {!claimToken && !addCode && showOnboarding && <OnboardingModal t={t} onDone={dismissOnboarding} />}
       {!claimToken && !addCode && <IOSInstallBanner t={t} />}
       {!claimToken && !addCode && showAndroidBanner && <AndroidInstallBanner t={t} prompt={androidPrompt} onDismiss={dismissAndroidBanner} />}
+      {(extra === 'guide' || extra === 'fx') && <Sheet t={t} title={extra === 'guide' ? t.guideTitle : t.setTitle} onClose={() => setExtra(null)}>{extra === 'guide' ? <FanGuide t={t} mode={settings?.mode} /> : <FxSettings t={t} />}</Sheet>}
       <VersionGate t={t} />
     </>
   );
@@ -458,7 +484,8 @@ function App() {
         </div>
         {waitingBar}
         <div className="content">
-          <Setup key={friends ? 'signed-in' : 'guest'} friends={friends} onAddFriend={() => openStats('friends')} t={t} lang={lang} authToken={authToken} onStart={startSession} initial={(() => { try { const s = localStorage.getItem(LAST_SETTINGS_KEY); return s ? JSON.parse(s) : null; } catch { return null; } })()} />
+          <Setup key={(friends ? 'signed-in' : 'guest') + (preset?.key || '')} preset={preset} onCancelPreset={() => setPreset(null)} user={authUser} friends={friends} onAddFriend={() => openStats('friends')} t={t} lang={lang} authToken={authToken} onStart={startSession} initial={(() => { try { const s = localStorage.getItem(LAST_SETTINGS_KEY); return s ? JSON.parse(s) : null; } catch { return null; } })()} />
+          <div className="fun-row wrap"><button onClick={() => setExtra('guide')}>📖 {t.guideTitle}</button><button onClick={() => setExtra('fx')}>🔊 {t.setTitle}</button></div>
           <div style={{ textAlign: 'center', paddingBottom: 8 }}>
             <button onClick={() => setShowJoin(true)}
               style={{ background: 'transparent', border: '1px solid var(--felt-line)', color: 'var(--muted)', borderRadius: 20, padding: '8px 20px', fontSize: 13, cursor: 'pointer' }}>
@@ -498,6 +525,8 @@ function App() {
           onShowExport={() => setShowExport(true)}
           onNewSession={newSession}
           lang={lang}
+          uploadPhoto={authToken ? uploadPhoto : null}
+          sessionId={backendSessionId} onSettings={change => setSettings(s => ({ ...s, ...change }))}
           onPickSeat={i => { setEditingIdx(null); setVoicePrefill({ outcome: 'self', winnerIdx: i }); setShowEntry(true); }}
         />
 
@@ -518,7 +547,7 @@ function App() {
                 🔗 {sessionShared ? t.shareDisable : t.shareEnable}
               </button>
             )}
-            <button onClick={() => setShowSummary(true)}
+            <button onClick={() => { setShowSummary(true); setSettings(s => ({ ...s, done: true })); window.mjFinal?.({ t, players, rounds, settings }); }}
               style={{ fontSize: 11, padding: '4px 12px', borderRadius: 20, background: 'rgb(var(--tint) / 0.12)', border: '1px solid rgb(var(--tint) / 0.4)', color: 'var(--gold)', cursor: 'pointer', fontWeight: 600 }}>
               🏆 {t.summaryBtn}
             </button>
@@ -568,6 +597,9 @@ function App() {
           <div className="sheet">
             <div className="sheet-header"><h2>{t.more}</h2><button className="close-btn" aria-label={t.close} onClick={() => setShowMore(false)}>×</button></div>
             <div className="sheet-body" style={{ display: 'grid', gap: 10 }}>
+              <div className="memory-grid three" style={{ margin: 0 }}>
+                {[['tv', '📺', t.tvTitle], ['replay', '🎬', t.rpTitle], ['news', '📰', t.nwName], ['treat', '🍜', t.trTitle], ['guide', '📖', t.guideTitle], ['fx', '🔊', t.setTitle]].map(([k, icon, label]) => <button key={k} disabled={!rounds.length && ['replay', 'news', 'treat'].includes(k)} onClick={() => { setShowMore(false); setExtra(k); }}><span aria-hidden="true">{icon}</span>{label}</button>)}
+              </div>
               <button className="btn btn-secondary btn-block btn-lg" onClick={() => { setShowMore(false); setShowExport(true); }}>↗ {t.export}</button>
               <button className="btn btn-secondary btn-block btn-lg" onClick={() => { setShowMore(false); newSession(); }}>⟲ {t.newSession}</button>
             </div>
@@ -585,7 +617,7 @@ function App() {
         />
       )}
       {showReview && (
-        <Review t={t} settings={settings} players={players} rounds={rounds}
+        <Review uploadPhoto={authToken ? uploadPhoto : null} t={t} settings={settings} players={players} rounds={rounds}
           onEdit={(idx) => { setShowReview(false); editRound(idx); }}
           onDelete={(idx) => deleteRound(idx)}
           onClose={() => setShowReview(false)}
@@ -651,8 +683,12 @@ function App() {
       </TweaksPanel>
       {showSummary && (
         <SummarySheet t={t} settings={settings} players={players} rounds={rounds}
+          sessionId={backendSessionId} authToken={authToken} onShow={setExtra}
           onRematch={rematch} onClose={() => setShowSummary(false)} />
       )}
+      {extra && extra !== 'guide' && extra !== 'fx' && React.createElement({ tv: TvMode, replay: Replay, news: Newspaper, treat: Treat }[extra], { t, settings, players, rounds, sessionId: backendSessionId, authToken, onClose: () => setExtra(null) })}
+      {extra !== 'tv' && <EffectLayer authToken={authToken} t={t} settings={settings} players={players} rounds={rounds} sessionId={backendSessionId} />}
+      <RecordAlert t={t} authToken={authToken} sessionId={backendSessionId} settings={settings} players={players} rounds={rounds} />
       {undoBuffer && (
         <div className="undo-bar">
           <span>{t.undoRoundAdded}</span>
@@ -889,6 +925,7 @@ function WatchView({ t, sessionId, lang, setLang, onBack }) {
   const [error, setError] = React.useState('');
   const [lastUpdate, setLastUpdate] = React.useState(null);
   const [floatingEmojis, setFloatingEmojis] = React.useState([]);
+  const [tv, setTv] = React.useState(false);
   const seenReactions = React.useRef(new Set());
 
   async function load() {
@@ -1010,6 +1047,8 @@ function WatchView({ t, sessionId, lang, setLang, onBack }) {
           ))}
         </div>
       </div>
+
+      {tv ? <TvMode t={t} settings={settings} players={players} rounds={rounds} sessionId={sessionId} onClose={() => setTv(false)} /> : <EffectLayer t={t} settings={settings} players={players} rounds={rounds} sessionId={sessionId} />}
 
       {/* Floating emoji animations */}
       {floatingEmojis.map(fe => (

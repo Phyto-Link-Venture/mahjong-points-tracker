@@ -1,6 +1,7 @@
 // Every calendar year is a season with its own set of achievements and a level that starts from zero.
 // Everything is worked out from the year number, so nothing has to be added when a new year begins.
 const MJ = require('./scoring');
+const { bonusOf } = require('./fun');
 
 const list = v => (Array.isArray(v) ? v : []);
 const isWin = r => r.outcome === 'self' || r.outcome === 'discard';
@@ -77,13 +78,14 @@ function progress(games, monthOf) {
   return c;
 }
 
-function seasonFor(year, games, monthOf) {
+function seasonFor(year, games, monthOf, extra = 0) {
   const c = progress(games, monthOf);
   const achievements = achievementsOf(year).map(a => ({ ...a, value: Math.max(0, c[a.key]), done: c[a.key] >= a.goal }));
   const done = achievements.filter(a => a.done).length;
-  const xp = c.games * 10 + c.wins * 5 + c.first * 20 + done * 50;
+  const bonus = extra + games.reduce((n, g) => n + bonusOf(g.session, g.seat).xp, 0);   // missions, god of wealth, guesses and claimed rewards
+  const xp = c.games * 10 + c.wins * 5 + c.first * 20 + done * 50 + bonus;
   const level = LEVELS.findLastIndex(v => xp >= v);
-  return { year, xp, level, from: LEVELS[level], next: LEVELS[level + 1] ?? null, achievements, done, total: achievements.length,
+  return { year, xp, bonus, level, from: LEVELS[level], next: LEVELS[level + 1] ?? null, achievements, done, total: achievements.length,
     games: c.games, points: c.net, firstPlaces: c.first };
 }
 

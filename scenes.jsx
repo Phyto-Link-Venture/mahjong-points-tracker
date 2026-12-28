@@ -24,6 +24,13 @@ function fit(name, max) {
 }
 const scoreSize = (v, size) => size * Math.min(1, 3.4 / pts(v).length);
 
+// A player's own flag, name and golden version. Only checked values are used: the flag and name are React text.
+const lookOf = (d, i, kind) => { const l = d.looks?.[i]; return l ? { flag: l.flag, name: l.name, gold: l.gold && l.tier?.[kind] } : {}; };
+const Flag = ({ x, y, text, color }) => (text ? <g transform={`translate(${x} ${y})`}><path d="M0 0V-46" stroke="#5a3a1a" strokeWidth={3} /><path d="M1 -46H31L25 -33L31 -20H1Z" fill={color} stroke={GOLD} strokeWidth={2} /><Txt x={14} y={-27} size={17} serif fill="#fff">{[...text][0]}</Txt></g> : null);
+const SPARK = pts2 => pts2.map(([x, y, r]) => `<path class="scene-spark" d="M${x} ${y - r}L${x + r * 0.25} ${y - r * 0.25}L${x + r} ${y}L${x + r * 0.25} ${y + r * 0.25}L${x} ${y + r}L${x - r * 0.25} ${y + r * 0.25}L${x - r} ${y}L${x - r * 0.25} ${y - r * 0.25}Z" fill="#fff3b8"/>`).join('');
+const GOLD_BOAT = `<path d="M4 6H150C158 4 160 -8 158 -18C158 -30 168 -38 180 -34L172 -8C172 22 160 38 138 38H40C20 38 8 24 4 6Z" fill="none" stroke="#ffc93c" stroke-width="5"/>${SPARK([[30, 30, 8], [120, 26, 9], [205, -56, 9], [-16, -36, 7]])}`;
+const GOLD_LION = `<path d="M-46 0C-52 -44 -26 -62 0 -62C26 -62 52 -44 46 0C44 16 -44 16 -46 0Z" fill="none" stroke="#ffc93c" stroke-width="6"/>${SPARK([[-48, -50, 9], [50, -54, 10], [36, 44, 8], [-34, 40, 7]])}`;
+const GOLD_MASK = `<path d="M-54 -34C-56 -78 56 -78 54 -34C56 20 36 72 0 78C-36 72 -56 20 -54 -34Z" fill="none" stroke="#ffc93c" stroke-width="5"/><path d="M-34 -78L-40 -104L-18 -90L0 -114L18 -90L40 -104L34 -78Z" fill="#ffc93c" stroke="#a8720f" stroke-width="2"/>${SPARK([[-50, 30, 8], [52, 24, 9], [0, -96, 7]])}`;
 function Seat({ d, i, children }) {
   if (!d.onPick) return <g>{children}</g>;
   return (
@@ -60,7 +67,7 @@ function Dragon({ d }) {
       const top = 80 + lane * i, v = d.totals[i];
       return <Seat key={i} d={d} i={i}>
         <rect y={top} width={370} height={lane} fill="transparent" />
-        <Move x={26 + d.at(v) * (right - 26)} y={top + lane - 50 * s} s={s}><Art html={boat(d.colors[i], mix(d.colors[i], '#200c08', 0.38))} /></Move>
+        <Move x={26 + d.at(v) * (right - 26)} y={top + lane - 50 * s} s={s}>{(() => { const l = lookOf(d, i, 'boat'); return <><Flag x={22} y={2} text={l.flag} color={mix(d.colors[i], '#200c08', 0.45)} /><Art html={boat(d.colors[i], mix(d.colors[i], '#200c08', 0.38)) + (l.gold ? GOLD_BOAT : '')} />{l.name && <text x={86} y={24} textAnchor="middle" fontSize={13} fontWeight={700} fontFamily="var(--serif)" fill="#fff" stroke="#200c08" strokeWidth={3} paintOrder="stroke">{l.name}</text>}</>; })()}</Move>
         <g transform={`translate(10 ${top + 6})`}>
           <rect width={i === d.dealer ? 176 : 160} height={30} rx={15} fill="#fffaf0" />
           <Txt x={18} y={21} size={16} serif fill={BAD}>{d.winds[i]}</Txt>
@@ -92,7 +99,8 @@ function Lion({ d }) {
     {d.names.map((_, i) => <Seat key={i} d={d} i={i}>
       <Move x={x(i)} y={top(i)}>
         <Art html={POLE} />
-        <g transform={`translate(0 ${-76 * s}) scale(${s})`}><g className={i === d.leader ? 'scene-hop' : ''}><Art html={lion(d.colors[i], mix(d.colors[i], '#3a0508', 0.35))} /></g></g>
+        <g transform={`translate(0 ${-76 * s}) scale(${s})`}><g className={i === d.leader ? 'scene-hop' : ''}><Flag x={34} y={-6} text={lookOf(d, i, 'lion').flag} color={mix(d.colors[i], '#3a0508', 0.5)} /><Art html={lion(d.colors[i], mix(d.colors[i], '#3a0508', 0.35)) + (lookOf(d, i, 'lion').gold ? GOLD_LION : '')} /></g></g>
+        {lookOf(d, i, 'lion').name && <Txt y={101} size={Math.min(13, 54 / [...lookOf(d, i, 'lion').name].length)} serif fill={GOLD}>{lookOf(d, i, 'lion').name}</Txt>}
         <Plate d={d} i={i} y={18} w={Math.min(118, col - 6)} size={d.N === 3 ? 30 : 24} />
       </Move>
     </Seat>)}
@@ -152,7 +160,7 @@ function Masks({ d }) {
     return <Seat key={i} d={d} i={i}>
       <Move y={top}>
         <rect width={390} height={h} fill={mix(d.colors[i], '#ffffff', 0.45)} /><rect width={390} height={4} y={h - 4} fill="#fffaf0" />
-        <g transform={`translate(${left ? 76 : 314} ${h / 2 + 8 * s}) scale(${s})`}><Art html={mask(i, d.colors[i], v >= 0)} /></g>
+        <g transform={`translate(${left ? 76 : 314} ${h / 2 + 8 * s}) scale(${s})`}><Art html={mask(i, d.colors[i], v >= 0) + (lookOf(d, i, 'mask').gold ? GOLD_MASK : '')} /></g>
         <Txt x={tx} y={h / 2 - size * 0.42} size={place ? 18 : 22} serif anchor="start" fill={INK}>{d.winds[i]} · {fit(n, 12)}{i === d.dealer ? ` · ${d.t.scDealer}` : ''}</Txt>
         <Txt x={tx - 3} y={h / 2 + size * 0.5} size={size} mono anchor="start" fill={INK}>{pts(v)}</Txt>
         <Txt x={tx} y={h / 2 + size * 0.5 + 20} size={13} bold={false} anchor="start" fill={INK}>{d.t.scWon.replace('{n}', d.wins[i].length)}{d.deltas ? ` · ${d.t.scLast} ${pts(d.deltas[i])}` : ''}</Txt>
@@ -299,6 +307,7 @@ function sceneData({ t, names, rounds, settings, onPick }) {
     t, N, names, totals, dealer, order, onPick, round: rounds.length + 1,
     leader: totals[order[0]] > 0 ? order[0] : -1,
     at: v => (v - lo + pad) / span,
+    looks: settings.looks,
     winds: names.map((_, i) => [t.scEast, t.scSouth, t.scWest, t.scNorth][MJ.seatWind(i, dealer, N)]),
     colors: names.map((_, i) => safeColor(settings.playerColors?.[i], i)),
     wins: names.map((_, i) => rounds.filter(r => (r.outcome === 'self' || r.outcome === 'discard') && r.winnerIdx === i).map(r => Number(r.fan) || 0)),
@@ -377,6 +386,7 @@ function ScenePicker({ t }) {
     </div>
   );
 }
+const ScenePreview = ({ id, t, look }) => <Scene id={id} preview t={t} names={t.scNames.split(' ')} rounds={SAMPLE.rounds} settings={{ ...SAMPLE.settings, looks: [look], playerColors: [look.color || MJ.PLAYER_COLORS[0], MJ.PLAYER_COLORS[2], MJ.PLAYER_COLORS[3]] }} />;
 function LookSheet({ t, onClose }) {
   return (
     <div className="sheet-backdrop" style={{ zIndex: 420 }} onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
@@ -392,4 +402,4 @@ function LookSheet({ t, onClose }) {
     </div>
   );
 }
-Object.assign(window, { ScoreArea, LookSheet });
+Object.assign(window, { ScoreArea, LookSheet, ScenePreview });

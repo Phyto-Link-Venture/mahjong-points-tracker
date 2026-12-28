@@ -29,7 +29,7 @@ function StatsView({ t, authToken, viewing, initialTab, notice, friends, reloadF
               {[...years, 'all'].map(y => <button key={y} className={season === y ? 'active' : ''} aria-pressed={season === y} onClick={() => setSeason(y)}>{y === 'all' ? t.seAll : `${y}${t.seYear}`}</button>)}
             </div>
           )}
-          {activeTab === 'me' && <ProfileTab key={season} t={t} authToken={authToken} range={range} season={season} tz={tz} />}
+          {activeTab === 'me' && <ProfileTab key={season} t={t} authToken={authToken} range={range} season={season} tz={tz} viewing={viewing} friends={friends} />}
           {activeTab === 'ranks' && <RankingTab key={season} t={t} authToken={authToken} range={range} season={season} />}
           {activeTab === 'stats' && <StatsTab key={season} t={t} authToken={authToken} range={range} />}
           {activeTab === 'history' && <HistoryTab key={season} t={t} authToken={authToken} range={range} />}
@@ -253,6 +253,7 @@ function HistoryTab({ t, authToken, range }) {
   const [error, setError] = useStateSV('');
   const [expandedId, setExpandedId] = useStateSV(null);
   const [versionsId, setVersionsId] = useStateSV(null);
+  const [show, setShow] = useStateSV(null);   // replay or newspaper of an old match
   const [confirm, setConfirm] = useStateSV(null);
 
   const latest = React.useRef(0);   // ignore replies for a list that is no longer shown
@@ -294,6 +295,7 @@ function HistoryTab({ t, authToken, range }) {
   return (
     <div>
       <div style={{ textAlign: 'right', marginBottom: 8 }}>{binToggle}</div>
+      {show && React.createElement(show.kind === 'replay' ? Replay : Newspaper, { t, settings: { maxFan: 10, ...show.session.settings, mode: show.session.mode, startedAt: show.session.startedAt }, players: show.session.players, rounds: show.session.rounds, sessionId: show.session.id, onClose: () => setShow(null) })}
       {sessions.map(session => {
         const players = Array.isArray(session.players) ? session.players : [];
         const rounds = Array.isArray(session.rounds) ? session.rounds : [];
@@ -335,6 +337,7 @@ function HistoryTab({ t, authToken, range }) {
             {isExpanded && !bin && (
               <div style={{ padding: '0 14px 10px' }}>
                 <button className="pv-link" style={{ paddingLeft: 0 }} onClick={() => setVersionsId(versionsId === session.id ? null : session.id)}>{t.hiVersions}</button>
+                {rounds.length > 0 && <><button className="pv-link" onClick={() => setShow({ kind: 'replay', session })}>{t.rpTitle}</button><button className="pv-link" onClick={() => setShow({ kind: 'news', session })}>{t.nwName}</button></>}
                 {session.place && <button className="pv-link" onClick={() => removePlace(session.id)}>{t.plRemove}</button>}
                 {versionsId === session.id && <VersionList t={t} authToken={authToken} id={session.id} onReverted={() => { setVersionsId(null); load(); }} />}
               </div>

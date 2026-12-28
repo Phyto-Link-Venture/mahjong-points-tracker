@@ -51,16 +51,16 @@ function getFanCategories(N, t) {
 }
 
 // Shrinks the photo on the phone before sending it
-async function photoToJpeg(file) {
+async function photoToJpeg(file, size = 1600, quality = 0.85) {
   const url = URL.createObjectURL(file);
   try {
     const img = new Image();
     await new Promise((ok, fail) => { img.onload = ok; img.onerror = () => fail(new Error('image')); img.src = url; });
-    const scale = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+    const scale = Math.min(1, size / Math.max(img.naturalWidth, img.naturalHeight));
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(img.naturalWidth * scale); canvas.height = Math.round(img.naturalHeight * scale);
     canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL('image/jpeg', 0.85).split(',')[1];
+    return canvas.toDataURL('image/jpeg', quality).split(',')[1];
   } finally { URL.revokeObjectURL(url); }
 }
 
@@ -281,7 +281,7 @@ function FanHelper({ t, settings, ai, seat: startSeat, onUse, onClose, standalon
               <button className="btn btn-secondary" onClick={onClose}>{t.cancel}</button>
               <button
                 className="btn btn-primary btn-block"
-                onClick={() => onUse(total)}
+                onClick={() => onUse(total, Object.keys(selected).filter(k => selected[k]))}
                 disabled={total === 0}
                 style={{ opacity: total > 0 ? 1 : 0.5 }}
               >
@@ -295,4 +295,4 @@ function FanHelper({ t, settings, ai, seat: startSeat, onUse, onClose, standalon
   );
 }
 
-window.FanHelper = FanHelper;
+Object.assign(window, { FanHelper, getFanCategories, photoToJpeg });

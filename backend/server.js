@@ -24,9 +24,9 @@ api.use('/ai', limit(20, 1, { skip: req => req.method === 'GET' }));
 api.use('/watch/code', limit(30, 1));
 api.use('/links/invites', limit(60, 1));
 api.use('/friends/code', limit(30, 1));
+api.use('/groups/join', limit(20, 1));
 api.use('/auth', require('./routes/auth'));
 api.use('/watch', require('./routes/watch'));
-api.use('/places', require('./routes/places'));
 api.get('/health', (_, res) => res.json({ ok: true, ts: Date.now(), version: release.latest }));
 api.get('/changelog', (_, res) => res.json({ latest: release.latest, releases: release.releases }));
 api.get('/version', (req, res) => {
@@ -36,7 +36,7 @@ api.get('/version', (req, res) => {
 });
 api.use(byCredential);
 api.post('/friends', limit(20, 1));   // stops guessing friend codes
-for (const name of ['sessions', 'stats', 'players', 'links', 'friends', 'profile', 'activity', 'keys', 'feedback', 'ai', 'mcp', 'admin', 'ranking']) {
+for (const name of ['sessions', 'stats', 'players', 'links', 'friends', 'profile', 'activity', 'keys', 'feedback', 'ai', 'mcp', 'admin', 'ranking', 'places', 'insights', 'photos', 'groups', 'tournaments', 'look']) {
   api.use(`/${name}`, require(`./routes/${name}`));
 }
 api.use((_, res) => res.status(404).json({ error: 'Not found' }));

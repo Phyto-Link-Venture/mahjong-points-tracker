@@ -19,6 +19,10 @@ model User {
   updatedAt         DateTime      @updatedAt
   friendCode        String?       @unique
   isAdmin           Boolean       @default(false)
+  look              Json?
+  groups            GroupMember[]
+  xpAwards          XpAward[]
+  shout             Shout?
   sessions          GameSession[]
   friendsAsked      Friendship[]   @relation("asked")
   friendsGot        Friendship[]   @relation("got")
@@ -42,6 +46,7 @@ model GameSession {
   updatedAt DateTime @updatedAt
   deletedAt DateTime?
   versions  SessionVersion[]
+  photos    Photo[]
 
   @@index([userId])
   @@index([userId, startedAt])
@@ -90,6 +95,90 @@ model PlayerInvite {
   revokedAt   DateTime?
 
   @@index([ownerId, nameKey])
+}
+
+model Group {
+  id        String        @id @default(cuid())
+  name      String
+  icon      String
+  ownerId   String
+  code      String        @unique
+  createdAt DateTime      @default(now())
+  deletedAt DateTime?
+  members   GroupMember[]
+  titles    GroupTitle[]
+}
+
+model GroupMember {
+  id       String   @id @default(cuid())
+  groupId  String
+  group    Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  userId   String
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  team     Int?
+  joinedAt DateTime @default(now())
+
+  @@unique([groupId, userId])
+  @@index([userId])
+}
+
+model GroupTitle {
+  id        String   @id @default(cuid())
+  groupId   String
+  group     Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  userId    String
+  byId      String
+  text      String
+  votes     String[]
+  createdAt DateTime @default(now())
+
+  @@index([groupId])
+}
+
+model Shout {
+  userId String @id
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sound  Bytes
+}
+
+model XpAward {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      String
+  key       String
+  points    Int
+  year      Int
+  createdAt DateTime @default(now())
+
+  @@unique([userId, kind, key])
+}
+
+model Tournament {
+  id        String    @id @default(cuid())
+  ownerId   String
+  name      String
+  players   Json
+  sittings  Json
+  createdAt DateTime  @default(now())
+  deletedAt DateTime?
+
+  @@index([ownerId])
+}
+
+model Photo {
+  id        String      @id @default(cuid())
+  sessionId String
+  session   GameSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  roundId   String
+  userId    String
+  image     Bytes
+  thumb     Bytes
+  caption   String?
+  createdAt DateTime    @default(now())
+
+  @@index([sessionId, roundId])
+  @@index([userId])
 }
 
 model SessionVersion {

@@ -201,7 +201,7 @@ function RankingTab({ t, authToken, range, season }) {
   );
 }
 
-function ProfileTab({ t, authToken, range, season, tz }) {
+function ProfileTab({ t, authToken, range, season, tz, viewing, friends }) {
   const [profile, setProfile] = useStatePV(null);
   const [names, setNames] = useStatePV([]);
   const [error, setError] = useStatePV('');
@@ -226,10 +226,12 @@ function ProfileTab({ t, authToken, range, season, tz }) {
   if (!profile) return <Skeleton rows={4} />;
   const p = profile;
 
+  const together = !viewing && <PlayTogether t={t} authToken={authToken} friends={friends} />;
   if (p.links.length === 0) {
     const free = names.filter(n => !n.link);
     return (
       <div>
+        {together}
         <h3 style={{ margin: '4px 0 8px', fontFamily: 'var(--serif)' }}>{t.meEmptyTitle}</h3>
         <p className="pv-hint">{free.length ? t.meEmptyHint : t.meNoGames}</p>
         {free.map(n => (
@@ -251,6 +253,9 @@ function ProfileTab({ t, authToken, range, season, tz }) {
   return (
     <div>
       {p.season && <SeasonCard t={t} s={p.season} />}
+      {together}
+      <div className="section-title">{t.mmTitle}</div>
+      <Memories t={t} authToken={authToken} tz={tz} viewing={viewing} />
       <div className="pv-card pv-hero">
         <div>
           <div className="pv-sub">{p.name}</div>

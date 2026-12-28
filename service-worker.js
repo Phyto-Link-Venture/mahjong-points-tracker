@@ -39,7 +39,7 @@ async function networkFirst(request, key) {
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
-  if (url.pathname.startsWith('/assets/')) {
+  if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/voice/')) {
     e.respondWith((async () => {
       const cache = await caches.open(CACHE);
       const cached = await cache.match(e.request);

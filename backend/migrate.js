@@ -10,6 +10,45 @@ const STATEMENTS = [
   `ALTER TABLE "GameSession" ADD COLUMN IF NOT EXISTS "deletedAt" TIMESTAMP(3)`,
   `ALTER TABLE "GameSession" ADD COLUMN IF NOT EXISTS "place" JSONB`,
 
+  `CREATE TABLE IF NOT EXISTS "Photo" (
+    "id" TEXT PRIMARY KEY,
+    "sessionId" TEXT NOT NULL REFERENCES "GameSession"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    "roundId" TEXT NOT NULL, "userId" TEXT NOT NULL, "image" BYTEA NOT NULL, "thumb" BYTEA NOT NULL, "caption" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP)`,
+  `CREATE INDEX IF NOT EXISTS "Photo_sessionId_roundId_idx" ON "Photo"("sessionId", "roundId")`,
+  `CREATE INDEX IF NOT EXISTS "Photo_userId_idx" ON "Photo"("userId")`,
+
+  `ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "look" JSONB`,
+  `CREATE TABLE IF NOT EXISTS "Group" (
+    "id" TEXT PRIMARY KEY, "name" TEXT NOT NULL, "icon" TEXT NOT NULL, "ownerId" TEXT NOT NULL, "code" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "deletedAt" TIMESTAMP(3))`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS "Group_code_key" ON "Group"("code")`,
+  `CREATE TABLE IF NOT EXISTS "GroupMember" (
+    "id" TEXT PRIMARY KEY,
+    "groupId" TEXT NOT NULL REFERENCES "Group"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    "userId" TEXT NOT NULL REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    "team" INTEGER, "joinedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS "GroupMember_groupId_userId_key" ON "GroupMember"("groupId", "userId")`,
+  `CREATE INDEX IF NOT EXISTS "GroupMember_userId_idx" ON "GroupMember"("userId")`,
+  `CREATE TABLE IF NOT EXISTS "GroupTitle" (
+    "id" TEXT PRIMARY KEY,
+    "groupId" TEXT NOT NULL REFERENCES "Group"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    "userId" TEXT NOT NULL, "byId" TEXT NOT NULL, "text" TEXT NOT NULL, "votes" TEXT[],
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP)`,
+  `CREATE INDEX IF NOT EXISTS "GroupTitle_groupId_idx" ON "GroupTitle"("groupId")`,
+  `CREATE TABLE IF NOT EXISTS "XpAward" (
+    "id" TEXT PRIMARY KEY,
+    "userId" TEXT NOT NULL REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    "kind" TEXT NOT NULL, "key" TEXT NOT NULL, "points" INTEGER NOT NULL, "year" INTEGER NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS "XpAward_userId_kind_key_key" ON "XpAward"("userId", "kind", "key")`,
+  `CREATE TABLE IF NOT EXISTS "Shout" (
+    "userId" TEXT PRIMARY KEY REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE, "sound" BYTEA NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS "Tournament" (
+    "id" TEXT PRIMARY KEY, "ownerId" TEXT NOT NULL, "name" TEXT NOT NULL, "players" JSONB NOT NULL, "sittings" JSONB NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "deletedAt" TIMESTAMP(3))`,
+  `CREATE INDEX IF NOT EXISTS "Tournament_ownerId_idx" ON "Tournament"("ownerId")`,
+
   `CREATE TABLE IF NOT EXISTS "PlayerLink" (
     "id" TEXT PRIMARY KEY,
     "ownerId" TEXT NOT NULL REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE,

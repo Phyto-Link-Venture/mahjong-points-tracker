@@ -52,14 +52,19 @@ function PlaceField({ t, authToken, place, setPlace }) {
   );
 }
 
-function Setup({ t, lang, onStart, initial, friends, onAddFriend, authToken }) {
+function Setup({ t, lang, onStart, initial, friends, onAddFriend, authToken, user, preset, onCancelPreset }) {
   const [place, setPlace] = useState({ name: '' });
-  const [mode, setMode] = useState(initial?.mode || 4);
+  const [mode, setMode] = useState(preset?.mode || initial?.mode || 4);
+  const [handicap, setHandicap] = useState([0, 0, 0, 0]), [useHandicap, setUseHandicap] = useState(false), [fun, setFun] = useState(true);
   const seatLabels = (m) => m === 3 ? [t.east, t.south, t.west] : [t.east, t.south, t.west, t.north];
   // With friends to tap, seats start empty: names left from the last match would block the taps
   const tapToSeat = friends?.friends.length > 0;
-  const [names, setNames] = useState((!tapToSeat && initial?.names) || ["", "", "", ""]);
-  const [ids, setIds] = useState([null, null, null, null]);   // account per seat, when picked
+  const [names, setNames] = useState((preset && [...preset.names, '', '', ''].slice(0, 4)) || (!tapToSeat && initial?.names) || ["", "", "", ""]);
+  const [ids, setIds] = useState(() => [0, 1, 2, 3].map(i => {   // account per seat, when picked
+    if (preset?.ids?.[i]) return preset.ids[i];
+    const key = v => (v || '').replace(/\s+/g, '').toLowerCase(), all = friends ? [friends.me, ...friends.friends] : [];
+    return (preset?.names[i] && all.find(p => key(p.seatName) === key(preset.names[i]) || key(p.name) === key(preset.names[i]))?.userId) || null;
+  }));
   const [playerColors, setPlayerColors] = useState(initial?.playerColors || MJ.PLAYER_COLORS.slice(0, 4));
   const [minFan, setMinFan] = useState(initial?.minFan ?? 5);
   const [maxFan, setMaxFan] = useState(initial?.maxFan ?? 10);
@@ -74,6 +79,7 @@ function Setup({ t, lang, onStart, initial, friends, onAddFriend, authToken }) {
   const [pointValue, setPointValue] = useState(initial?.pointValue ?? 0.10);
 
   const seats = seatLabels(mode);
+  const lookOfSeat = i => { const p = friends && [friends.me, ...friends.friends].find(x => x.userId === ids[i]); return p?.look || null; };
 
   const people = friends ? [{ ...friends.me, me: true }, ...friends.friends] : [];
   const seatOf = p => ids.slice(0, mode).indexOf(p.userId);
@@ -91,7 +97,10 @@ function Setup({ t, lang, onStart, initial, friends, onAddFriend, authToken }) {
     let i = seats.findIndex((_, s) => !ids[s] && key(names[s]) === key(p.seatName));
     if (i < 0) i = seats.findIndex((_, s) => !names[s]?.trim());
     if (i < 0) i = seats.findIndex((_, s) => !ids[s]);   // full: take the place of a typed name
-    if (i >= 0) setSeat(i, p.seatName, p.userId);
+    if (i >= 0) {
+      setSeat(i, p.seatName, p.userId);
+      if (p.look?.color) setPlayerColors(c => { const next = [...c], other = next.indexOf(p.look.color); if (other >= 0 && other !== i) next[other] = next[i]; next[i] = p.look.color; return next; });
+    }
   }
 
   const missing = tapToSeat ? seats.filter((_, i) => !names[i]?.trim()).length : 0;
@@ -100,6 +109,8 @@ function Setup({ t, lang, onStart, initial, friends, onAddFriend, authToken }) {
     const playerNames = seats.map((s, i) => names[i]?.trim() || s);
     onStart({
       mode, names: playerNames,
+      fun, looks: seats.map((_, i) => lookOfSeat(i)), revenge: preset?.revenge && mode >= 3 ? preset.revenge : undefined, tournament: preset?.tournament,
+      handicap: useHandicap && handicap.slice(0, mode).some(Boolean) ? handicap.slice(0, mode) : undefined,
       place: place.name.trim() ? { ...place, name: place.name.trim() } : null,
       playerIds: seats.map((_, i) => (known(i) ? ids[i] : null)),
       playerColors: playerColors.slice(0, mode),
@@ -118,6 +129,8 @@ function Setup({ t, lang, onStart, initial, friends, onAddFriend, authToken }) {
         <h1>{t.setupTitle}</h1>
         <p>{t.setupSubtitle}</p>
       </div>
+      <Festival t={t} />
+      {preset ? <div className="revenge-bar"><span aria-hidden="true">{preset.revenge ? '⚔️' : '🏆'}</span><b>{preset.revenge ? putText(t.rvgBar, { a: names[0] || '?', b: names[1] || '?' }) : `${preset.tournament.name}: ${t.suFor}`}</b><button className="pv-link" onClick={onCancelPreset}>{t.suCancel}</button></div> : <FortuneCard t={t} user={user} />}
 
       <div className="section">
         <div className="section-title">{t.gameMode}</div>
@@ -173,6 +186,12 @@ function Setup({ t, lang, onStart, initial, friends, onAddFriend, authToken }) {
           </div>
         ))}
       </div>
+
+      <CollapsibleSection title={`${t.haTitle} · ${t.miTitle}`}>
+        <div className="field-row"><div><div className="label">{t.suFun}</div><div className="hint">{t.suFunHint}</div></div><button className={'toggle ' + (fun ? 'on' : '')} aria-label={t.suFun} aria-pressed={fun} onClick={() => setFun(!fun)} /></div>
+        <div className="field-row"><div><div className="label">{t.haOn}</div><div className="hint">{t.haSetup}</div></div><button className={'toggle ' + (useHandicap ? 'on' : '')} aria-label={t.haOn} aria-pressed={useHandicap} onClick={() => setUseHandicap(!useHandicap)} /></div>
+        {useHandicap && seats.map((s, i) => <div key={i} className="field-row"><div className="label">{names[i] || s}</div><input className="num-input" type="number" aria-label={`${t.haTitle} ${names[i] || s}`} value={handicap[i]} onChange={e => setHandicap(handicap.map((v, k) => (k === i ? Math.max(-999, Math.min(999, Math.round(Number(e.target.value)) || 0)) : v)))} /></div>)}
+      </CollapsibleSection>
 
       <PlaceField t={t} authToken={authToken} place={place} setPlace={setPlace} />
 

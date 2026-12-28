@@ -13,7 +13,7 @@ function useSessionTimer(startedAt) {
   return mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`;
 }
 
-function Game({ t, settings, players, rounds, onAddRound, onShowReview, onShowExport, onShowSettings, onNewSession, onLangToggle, lang, onPickSeat }) {
+function Game({ t, settings, players, rounds, onAddRound, onShowReview, onShowExport, onShowSettings, onNewSession, onLangToggle, lang, onPickSeat, uploadPhoto, sessionId, onSettings }) {
   const N = settings.mode;
   const colors = settings.playerColors || MJ.PLAYER_COLORS.slice(0, N);
   const elapsed = useSessionTimer(settings.startedAt);
@@ -26,6 +26,8 @@ function Game({ t, settings, players, rounds, onAddRound, onShowReview, onShowEx
   return (
     <div>
       <ScoreArea t={t} settings={settings} players={players} rounds={rounds} onPick={onPickSeat} elapsed={elapsed} holding={dealerHolding} />
+      <MatchExtras t={t} settings={settings} players={players} rounds={rounds} />
+      <MatchFun t={t} settings={settings} players={players} rounds={rounds} sessionId={sessionId} onSettings={onSettings} />
 
       {rounds.length >= 2 && <ScoreChart players={players} rounds={rounds} settings={settings} playerColors={colors} />}
 
@@ -66,6 +68,7 @@ function Game({ t, settings, players, rounds, onAddRound, onShowReview, onShowEx
                       </span>
                     );
                   })}
+                  {r.winnerIdx != null && <PhotoAdd t={t} upload={uploadPhoto} roundId={r.id} />}
                 </div>
               </div>
             );

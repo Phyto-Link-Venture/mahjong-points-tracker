@@ -15,7 +15,7 @@ const cleanCode = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 async function myCode(userId) {
   // Conditional update, so two first requests at once agree on one code
   await prisma.user.updateMany({ where: { id: userId, friendCode: null }, data: { friendCode: newCode() } });
-  const me = await prisma.user.findUnique({ where: { id: userId }, select: { friendCode: true, name: true } });
+  const me = await prisma.user.findUnique({ where: { id: userId }, select: { friendCode: true, name: true, look: true } });
   if (!me) throw new HttpError(401, 'Account not found');
   return me;
 }
@@ -31,7 +31,7 @@ router.use(requireAuth, humanOnly);
 
 router.get('/', wrap(async (req, res) => {
   const userId = req.user.id;
-  const who = { select: { id: true, name: true } };
+  const who = { select: { id: true, name: true, look: true } };
   const [me, rows, links] = await Promise.all([
     myCode(userId),
     prisma.friendship.findMany({ where: { OR: [{ requesterId: userId }, { addresseeId: userId }] }, include: { requester: who, addressee: who }, orderBy: { createdAt: 'asc' } }),
@@ -49,12 +49,12 @@ router.get('/', wrap(async (req, res) => {
   };
   const view = r => {
     const other = r.requesterId === userId ? r.addressee : r.requester;
-    return { id: r.id, userId: other.id, name: other.name };
+    return { id: r.id, userId: other.id, name: other.name, ...(r.acceptedAt ? { look: other.look } : {}) };
   };
   const accepted = rows.filter(r => r.acceptedAt).map(view);
   res.json({
     code: me.friendCode,
-    me: { userId, name: me.name, seatName: seatName(userId, me.name) },
+    me: { userId, name: me.name, seatName: seatName(userId, me.name), look: me.look },
     friends: accepted.map(f => ({ ...f, seatName: seatName(f.userId, f.name) })),
     incoming: rows.filter(r => !r.acceptedAt && r.addresseeId === userId).map(view),
     outgoing: rows.filter(r => !r.acceptedAt && r.requesterId === userId).map(view),

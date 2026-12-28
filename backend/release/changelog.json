@@ -1,7 +1,78 @@
 {
-  "latest": "2.5.0",
+  "latest": "2.9.0",
   "minimumSupported": "1.0.0",
   "releases": [
+    {
+      "version": "2.9.0",
+      "date": "2026-12-28",
+      "title": "Play together, more fun, and an announcer",
+      "titleZh": "一起玩、更好玩、会说话",
+      "items": [
+        {
+          "type": "feature",
+          "text": "Clubs: a champion belt with its history, club ranking, a monthly challenge, the boss of the month and team seasons.",
+          "textZh": "牌友会：擂台和历任擂主、会内排行、每月共同挑战、本月大魔王和战队赛季。"
+        },
+        {
+          "type": "feature",
+          "text": "Tournament night for 6 to 12 players, revenge matches, and a handicap table that never changes real scores.",
+          "textZh": "6 到 12 人的比赛之夜、复仇战，以及不影响真实分数的让分榜。"
+        },
+        {
+          "type": "feature",
+          "text": "Your own boat and lion colour, flag and name. Season levels unlock golden versions.",
+          "textZh": "自选船和狮子的颜色、旗子和名字；赛季升级可解锁金色版本。"
+        },
+        {
+          "type": "feature",
+          "text": "Win animations and sounds, commentary, today's fortune, secret missions, guesses and the god of wealth. Bonuses are XP only.",
+          "textZh": "胡牌动画和音效、搞笑解说、今日运势、秘密任务、竞猜和财神到；奖励只加经验。"
+        },
+        {
+          "type": "feature",
+          "text": "Match replay, a match newspaper, TV mode, a treat picker, a supper split and a fan guide for beginners.",
+          "textZh": "对局回放、麻将日报、电视模式、请客转盘、宵夜 AA 和番数入门。"
+        },
+        {
+          "type": "feature",
+          "text": "An announcer in Mandarin, Cantonese and English with three characters, and your own recorded win shout.",
+          "textZh": "华语、粤语、英语播报，三种角色可选，还能录自己的胡牌喊声。"
+        },
+        {
+          "type": "improvement",
+          "text": "Animations, sounds, voice and volume can each be changed or turned off.",
+          "textZh": "动画、音效、语音和音量都可以单独调整或关闭。"
+        }
+      ]
+    },
+    {
+      "version": "2.6.0",
+      "date": "2026-12-28",
+      "title": "Stats and memories",
+      "titleZh": "战绩与回忆",
+      "items": [
+        {
+          "type": "feature",
+          "text": "Year in review: a picture card for each player, ready to share.",
+          "textZh": "年度回顾：每位玩家一张可分享的图片。"
+        },
+        {
+          "type": "feature",
+          "text": "Find your nemesis and your cash machine, and open a friendship page for any two players.",
+          "textZh": "看看谁是你的死对头和提款机，任选两位玩家查看牌友情。"
+        },
+        {
+          "type": "feature",
+          "text": "Collect 20 special hands and add photos of great wins. Photos are only for the players of that match.",
+          "textZh": "收集 20 种特别牌型，并为精彩胡牌拍照；照片只有同场玩家能看。"
+        },
+        {
+          "type": "feature",
+          "text": "Records board with an alert when a record falls, player style cards, and an analysis of luck, seat, time and tiredness.",
+          "textZh": "纪录榜（破纪录即时提醒）、玩家牌风卡，以及运气、座位、时段和疲劳分析。"
+        }
+      ]
+    },
     {
       "version": "2.5.0",
       "date": "2026-12-28",
