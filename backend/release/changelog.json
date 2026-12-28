@@ -1,7 +1,30 @@
 {
-  "latest": "2.2.0",
+  "latest": "2.3.0",
   "minimumSupported": "1.0.0",
   "releases": [
+    {
+      "version": "2.3.0",
+      "date": "2026-12-28",
+      "title": "Seasons and rankings",
+      "titleZh": "赛季与排行榜",
+      "items": [
+        {
+          "type": "feature",
+          "text": "Stats now show this year by default, so every January starts a new season. Earlier years and all time are one tap away.",
+          "textZh": "统计默认显示今年，每年一月就是全新赛季；也可查看往年或全部。"
+        },
+        {
+          "type": "feature",
+          "text": "Rank yourself against friends, with season titles and badges to unlock.",
+          "textZh": "与好友一起排名，还有赛季称号和成就可解锁。"
+        },
+        {
+          "type": "improvement",
+          "text": "The fan calculator counts flowers by the Malaysian rules: tap the tiles you have.",
+          "textZh": "番数计算器按马来西亚规则算花番，点选你有的花即可。"
+        }
+      ]
+    },
     {
       "version": "2.2.0",
       "date": "2026-12-28",

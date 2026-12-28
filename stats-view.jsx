@@ -3,7 +3,13 @@ const { useState: useStateSV, useEffect: useEffectSV, useCallback: useCallbackSV
 
 function StatsView({ t, authToken, viewing, initialTab, notice, friends, reloadFriends, onClose }) {
   const [activeTab, setActiveTab] = useStateSV(initialTab || 'me');
-  const tabs = [['me', t.tabMe], ['stats', t.tabStats], ['history', t.tabHistory], ['players', t.tabPlayers], ...(viewing ? [] : [['friends', t.tabFriends]])];
+  const thisYear = new Date().getFullYear();
+  const [season, setSeason] = useStateSV(thisYear);   // a year, or 'all'
+  const [firstYear, setFirstYear] = useStateSV(thisYear);
+  useEffectSV(() => { mjApi('/profile/first', { token: authToken }).then(r => { if (r.firstGameAt) setFirstYear(Math.min(thisYear, new Date(r.firstGameAt).getFullYear())); }).catch(() => {}); }, []);
+  const years = Array.from({ length: Math.min(thisYear - firstYear + 1, 10) }, (_, i) => thisYear - i);
+  const range = season === 'all' ? '' : `from=${new Date(season, 0, 1).toISOString()}&to=${new Date(season + 1, 0, 1).toISOString()}`;
+  const tabs = [['me', t.tabMe], ['ranks', t.tabRanks], ['stats', t.tabStats], ['history', t.tabHistory], ['players', t.tabPlayers], ...(viewing ? [] : [['friends', t.tabFriends]])];
   return (
     <div className="sheet-backdrop" style={{ zIndex: 400 }} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="sheet" onClick={e => e.stopPropagation()}>
@@ -17,9 +23,15 @@ function StatsView({ t, authToken, viewing, initialTab, notice, friends, reloadF
         <div className="sheet-body">
           {viewing && <p className="pv-hint" role="status">{t.adViewHint}</p>}
           {notice && activeTab === 'me' && <div role="status" style={{ color: 'var(--gold)', fontWeight: 600, marginBottom: 14 }}>{notice}</div>}
-          {activeTab === 'me' && <ProfileTab t={t} authToken={authToken} />}
-          {activeTab === 'stats' && <StatsTab t={t} authToken={authToken} />}
-          {activeTab === 'history' && <HistoryTab t={t} authToken={authToken} />}
+          {['me', 'ranks', 'stats', 'history'].includes(activeTab) && (
+            <div className="chips" role="group" aria-label={t.seSeason}>
+              {[...years, 'all'].map(y => <button key={y} className={season === y ? 'active' : ''} aria-pressed={season === y} onClick={() => setSeason(y)}>{y === 'all' ? t.seAll : `${y}${t.seYear}`}</button>)}
+            </div>
+          )}
+          {activeTab === 'me' && <ProfileTab key={season} t={t} authToken={authToken} range={range} season={season} />}
+          {activeTab === 'ranks' && <RankingTab key={season} t={t} authToken={authToken} range={range} season={season} />}
+          {activeTab === 'stats' && <StatsTab key={season} t={t} authToken={authToken} range={range} />}
+          {activeTab === 'history' && <HistoryTab key={season} t={t} authToken={authToken} range={range} />}
           {activeTab === 'players' && <PlayersTab t={t} authToken={authToken} friends={friends} />}
           {activeTab === 'friends' && <FriendsTab t={t} authToken={authToken} data={friends} reload={reloadFriends} />}
         </div>
@@ -30,7 +42,7 @@ function StatsView({ t, authToken, viewing, initialTab, notice, friends, reloadF
 
 // ── Stats Tab ───────────────────────────────────────────────────────────────
 
-function StatsTab({ t, authToken }) {
+function StatsTab({ t, authToken, range }) {
   const [stats, setStats] = useStateSV(null);
   const [sessionCount, setSessionCount] = useStateSV(0);
   const [loading, setLoading] = useStateSV(true);
@@ -41,7 +53,7 @@ function StatsTab({ t, authToken }) {
   useEffectSV(() => {
     async function load() {
       try {
-        const data = await mjApi('/stats', { token: authToken });
+        const data = await mjApi('/stats?' + range, { token: authToken });
         setStats(data.stats);
         setSessionCount(data.sessionCount);
       } catch (e) {
@@ -233,7 +245,7 @@ function computeSessionStats(rounds, players, settings) {
 
 // ── History Tab ─────────────────────────────────────────────────────────────
 
-function HistoryTab({ t, authToken }) {
+function HistoryTab({ t, authToken, range }) {
   const [sessions, setSessions] = useStateSV(null);
   const [hasMore, setHasMore] = useStateSV(false);
   const [bin, setBin] = useStateSV(false);
@@ -247,7 +259,7 @@ function HistoryTab({ t, authToken }) {
     const request = ++latest.current;
     setError('');
     try {
-      const data = await mjApi(`/sessions?limit=30${bin ? '&deleted=1' : ''}${before ? `&before=${encodeURIComponent(before)}` : ''}`, { token: authToken });
+      const data = await mjApi(`/sessions?limit=30${range && '&' + range}${bin ? '&deleted=1' : ''}${before ? `&before=${encodeURIComponent(before)}` : ''}`, { token: authToken });
       if (request !== latest.current) return;
       setSessions(prev => (before ? [...prev, ...data.sessions] : data.sessions));
       setHasMore(data.hasMore);

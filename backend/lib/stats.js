@@ -74,14 +74,14 @@ function ownerStats(sessions) {
 }
 
 // One person across every scorekeeper who linked them.
-async function profileFor(userId) {
+async function profileFor(userId, when = {}) {
   const myLinks = await prisma.playerLink.findMany({
     where: { userId }, include: { owner: { select: { id: true, name: true } } }, orderBy: { createdAt: 'asc' },
   });
   const ownerIds = [...new Set(myLinks.map(l => l.ownerId))];
   const [sessions, allLinks] = ownerIds.length === 0 ? [[], []] : await Promise.all([
     prisma.gameSession.findMany({
-      where: { userId: { in: ownerIds }, deletedAt: null },
+      where: { userId: { in: ownerIds }, deletedAt: null, ...when },
       select: { id: true, userId: true, mode: true, players: true, rounds: true, settings: true, startedAt: true },
       orderBy: { startedAt: 'asc' },
     }),
@@ -129,13 +129,15 @@ async function profileFor(userId) {
     });
   }
 
-  let running = 0;
+  let running = 0, streak = 0, bestStreak = 0;
+  for (const g of games) { streak = g.points > 0 ? streak + 1 : 0; bestStreak = Math.max(bestStreak, streak); }
   const trend = games.map(g => ({ startedAt: g.startedAt, points: g.points, total: (running += g.points) }));
   games.reverse();
   return {
     ...finish(tally),
     netCash: Math.round(netCash * 100) / 100,
     firstPlaces: games.filter(g => g.rank === 1).length,
+    bestStreak, streak,
     recentForm: games.slice(0, 5).map(g => formOf(g.points)),
     trend, games: games.slice(0, 50),
     opponents: [...opponents.values()].sort((a, b) => b.games - a.games),

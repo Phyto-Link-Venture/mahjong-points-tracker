@@ -266,10 +266,39 @@ test('fan from a photo: tiles are read by AI, fan is counted by code', async () 
   const send = (mode, image = 'aGk=') => call('POST', '/ai/fan-photo', { token: zw, body: { image, mode } });
   photo = { tiles: ['1p', '1p', '1p', '2p', '3p', '4p', '5p', '5p', '5p', 'C', 'C', 'C', '9p', '9p', 'junk'], flowers: 3, flies: 2 };
   const { data } = await send(4);
-  assert.deepEqual([data.complete, data.flowers, data.flies, [...data.keys].sort()], [true, 3, 0, ['dragonRed', 'mixFlush']]);
+  assert.deepEqual([data.complete, data.flies, [...data.keys].sort()], [true, 0, ['dragonRed', 'mixFlush']]);
   photo = { tiles: ['1p', '5s'], flowers: 'x' };
-  assert.deepEqual((await send(4)).data, { complete: false, keys: [], groups: [['1p', '5s']], flowers: 0, flies: 0, tileCount: 2 });
+  assert.deepEqual((await send(4)).data, { complete: false, keys: [], groups: [['1p', '5s']], flies: 0, tileCount: 2 });
   photo = null; assert.equal((await send(3)).data.complete, false);
   assert.equal((await send(4, '<svg>')).status, 400);
   assert.equal((await call('POST', '/ai/fan-photo', { body: { image: 'aGk=', mode: 4 } })).status, 401);
+});
+
+test('seasons: a year only counts its own matches, and the ranking stays between friends', async () => {
+  const a = await register('Sa'), b = await register('Sb'), stranger = await register('Sc');
+  const { code } = (await call('GET', '/friends', { token: a })).data;
+  await call('POST', '/friends', { token: b, body: { code } });
+  await call('POST', `/friends/${(await call('GET', '/friends', { token: a })).data.incoming[0].id}/accept`, { token: a });
+  const fb = (await call('GET', '/friends', { token: a })).data;
+  const seats = { ...settings, playerIds: [fb.me.userId, fb.friends[0].userId, null] };
+  const at = iso => Date.parse(iso);
+  for (const [id, when, winner] of [['y26', '2026-12-31T15:59:00Z', 0], ['y27a', '2026-12-31T16:00:00Z', 1], ['y27b', '2027-06-01T00:00:00Z', 1]]) {
+    await call('POST', '/sessions', { token: a, body: { ...game(id, ['Sa', 'Sb', 'x'], [self(winner, 10)], at(when)), settings: seats } });
+  }
+  const y = n => `from=${n - 1}-12-31T16:00:00.000Z&to=${n}-12-31T16:00:00.000Z`;   // years in Malaysia (UTC+8)
+  const games = async (path, q) => (await call('GET', `${path}?${q}`, { token: a })).data;
+  assert.equal((await games('/profile', y(2026))).profile.gamesPlayed, 1);
+  assert.equal((await games('/profile', y(2027))).profile.gamesPlayed, 2);
+  assert.equal((await games('/profile', y(2028))).profile.gamesPlayed, 0);
+  assert.equal((await games('/profile', '')).profile.gamesPlayed, 3);
+  assert.equal((await games('/stats', y(2027))).sessionCount, 2);
+  assert.equal((await games('/sessions', y(2026))).sessions.length, 1);
+  assert.equal((await games('/sessions', y(2027) + '&before=2027-01-15T00:00:00Z')).sessions.length, 1);
+  assert.equal((await call('GET', '/profile?from=nope', { token: a })).status, 400);
+  assert.equal((await games('/profile/first', '')).firstGameAt, '2026-12-31T15:59:00.000Z');
+  const rank = await games('/ranking', y(2027));
+  assert.deepEqual(rank.players.map(p => [p.name, p.me, p.gamesPlayed, p.bestStreak]), [['Sb', false, 2, 2], ['Sa', true, 2, 0]]);
+  assert.deepEqual(rank.titles.map(x => [x.key, ...x.names]), [['champion', 'Sb'], ['selfDraw', 'Sb'], ['limit', 'Sb'], ['streak', 'Sb']]);
+  assert.ok(!JSON.stringify(rank).includes('opponents'));
+  assert.equal((await call('GET', '/ranking', { token: stranger })).data.players.length, 0);
 });

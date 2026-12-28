@@ -390,6 +390,7 @@ function RoundEntry({ fanAi, t, settings, players, dealerIdx, initial, onSave, o
       {showFanHelper && (
         <FanHelper
           ai={fanAi}
+          seat={winnerIdx != null ? winnerIdx + 1 : 1}
           t={t}
           settings={settings}
           onUse={(f) => { setFan(f); setShowFanHelper(false); }}

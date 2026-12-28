@@ -7,6 +7,7 @@ const { same, onlyAppends, snapshot } = require('../lib/versions');
 const { totalsOf } = require('../lib/stats');
 const { linkSeats } = require('../lib/links');
 const audit = require('../lib/audit');
+const period = require('../lib/period');
 
 const MAX_ROUNDS = 2000;
 
@@ -75,7 +76,7 @@ router.get('/', requireAuth, wrap(async (req, res) => {
   const before = req.query.before ? new Date(req.query.before) : null;
   if (before && Number.isNaN(before.getTime())) throw new HttpError(400, 'Invalid before');
   const sessions = await prisma.gameSession.findMany({
-    where: { userId: req.user.id, deletedAt: req.query.deleted === '1' ? { not: null } : null, ...(before ? { startedAt: { lt: before } } : {}) },
+    where: { userId: req.user.id, deletedAt: req.query.deleted === '1' ? { not: null } : null, AND: [period(req.query), before ? { startedAt: { lt: before } } : {}] },
     orderBy: { startedAt: 'desc' }, take: limit, select: LIST_FIELDS,
   });
   res.json({ sessions, hasMore: sessions.length === limit });

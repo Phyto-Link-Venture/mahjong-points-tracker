@@ -51,7 +51,75 @@ function TrendLine({ points, label }) {
   );
 }
 
-function ProfileTab({ t, authToken }) {
+const BADGES = [
+  ['🀄', 'games', 10, p => p.gamesPlayed], ['🏆', 'first', 5, p => p.firstPlaces], ['🔥', 'streak', 3, p => p.bestStreak],
+  ['💯', 'wins', 100, p => p.wins], ['✋', 'self', 50, p => p.selfDrawWins], ['💥', 'limit', 10, p => p.limitHands],
+];
+function Badges({ t, p }) {
+  return (
+    <div className="pv-card">
+      <div className="section-title">{t.baTitle}</div>
+      <div className="badge-grid">
+        {BADGES.map(([icon, key, goal, value]) => {
+          const now = value(p), done = now >= goal;
+          return (
+            <div key={key} className={'badge' + (done ? ' done' : '')}>
+              <span aria-hidden="true">{icon}</span><b>{t['ba_' + key]}</b>
+              <small>{done ? t.baDone : `${now}/${goal}`}</small>
+              <i style={{ width: `${Math.min(100, now / goal * 100)}%` }} />
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+const TITLE_ICON = { champion: '👑', winRate: '🎯', selfDraw: '✋', limit: '💥', streak: '🔥', defence: '🛡️', dealIn: '🧨', regular: '🀄' };
+function RankingTab({ t, authToken, range, season }) {
+  const [data, setData] = useStatePV(null);
+  const [error, setError] = useStatePV('');
+  const [sort, setSort] = useStatePV('netPoints');
+  async function load() { setError(''); try { setData(await mjApi('/ranking?' + range, { token: authToken })); } catch (e) { setError(e.message); } }
+  useEffectPV(() => { load(); }, [authToken]);
+  if (error) return <LoadError t={t} message={error} onRetry={load} />;
+  if (!data) return <Skeleton rows={4} />;
+  if (!data.players.length) return <p className="pv-hint" style={{ textAlign: 'center', padding: '24px 0' }}>{season === 'all' ? t.meNoRounds : t.seEmpty}</p>;
+  const players = [...data.players].sort((a, b) => b[sort] - a[sort]);
+  const place = p => 1 + players.filter(x => x[sort] > p[sort]).length;
+  const show = p => (sort === 'netPoints' ? signed(p.netPoints) : sort === 'winRate' ? p.winRate + '%' : p.firstPlaces);
+  const unit = key => (['winRate', 'defence', 'dealIn'].includes(key) ? '%' : key === 'champion' ? '' : t['tiu_' + key]);
+  return (
+    <div>
+      <div className="chips">{[['netPoints', t.meNet], ['winRate', t.statsWinRate], ['firstPlaces', t.meFirst]].map(([k, l]) => <button key={k} className={sort === k ? 'active' : ''} aria-pressed={sort === k} onClick={() => setSort(k)}>{l}</button>)}</div>
+      {players.map(p => (
+        <div key={p.name} className={'pv-row rank-row' + (place(p) === 1 ? ' first' : '')}>
+          <span className="rank-medal">{['🥇', '🥈', '🥉'][place(p) - 1] || place(p)}</span>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div className="pv-name">{p.name}{p.me ? ` (${t.suYou})` : ''}</div>
+            <div className="pv-sub">{p.gamesPlayed} {t.statsGamesSuffix} · {t.statsWinRate} {p.winRate}% · {t.meDealIn} {p.dealInRate}%</div>
+          </div>
+          <b style={{ fontFamily: 'var(--mono)', fontSize: 18, color: sort === 'netPoints' ? signColor(p.netPoints) : 'var(--gold)' }}>{show(p)}</b>
+        </div>
+      ))}
+      {data.players.length < 2 && <p className="pv-hint">{t.raAlone}</p>}
+      {data.titles.length > 0 && <div className="section-title" style={{ marginTop: 20 }}>{t.raTitles}</div>}
+      <div className="title-grid">
+        {data.titles.map(x => (
+          <div key={x.key} className={'title-card' + (x.key === 'champion' ? ' first' : '')}>
+            <span aria-hidden="true">{TITLE_ICON[x.key]}</span>
+            <b>{t['ti_' + x.key]}</b>
+            <em>{x.names.join('、')}</em>
+            <small>{t['tid_' + x.key]} {x.key === 'champion' ? '+' : ''}{x.value}{unit(x.key)}</small>
+          </div>
+        ))}
+      </div>
+      {data.titles.length > 0 && <p className="pv-hint">{t.raMin.replace('{n}', data.minRounds)}</p>}
+    </div>
+  );
+}
+
+function ProfileTab({ t, authToken, range, season }) {
   const [profile, setProfile] = useStatePV(null);
   const [names, setNames] = useStatePV([]);
   const [error, setError] = useStatePV('');
@@ -61,7 +129,7 @@ function ProfileTab({ t, authToken }) {
   async function load() {
     setError('');
     try {
-      const [p, pl] = await Promise.all([mjApi('/profile', { token: authToken }), mjApi('/players', { token: authToken })]);
+      const [p, pl] = await Promise.all([mjApi('/profile?' + range, { token: authToken }), mjApi('/players', { token: authToken })]);
       setProfile(p.profile); setNames(pl.details);
     } catch (e) { setError(e.message); }
   }
@@ -112,11 +180,12 @@ function ProfileTab({ t, authToken }) {
         </div>
       </div>
       <p className="pv-hint">{t.meWinHint}</p>
-      {p.gamesPlayed === 0 && <p className="pv-hint">{t.meNoRounds}</p>}
+      {p.gamesPlayed === 0 && <p className="pv-hint">{season === 'all' ? t.meNoRounds : t.seEmpty}</p>}
       <div className="pv-grid">
         {cells.map(([label, value]) => <div key={label} className="pv-cell"><b>{value}</b><span>{label}</span></div>)}
       </div>
 
+      <Badges t={t} p={p} />
       <TrendLine points={p.trend} label={t.meTrend} />
 
       {p.opponents.length > 0 && (
@@ -233,4 +302,4 @@ function ClaimSheet({ t, token, authUser, authToken, onSignIn, onDone, onClose }
   );
 }
 
-Object.assign(window, { ProfileTab, InviteSheet, ClaimSheet, ConfirmBox, Skeleton, LoadError });
+Object.assign(window, { RankingTab, ProfileTab, InviteSheet, ClaimSheet, ConfirmBox, Skeleton, LoadError });

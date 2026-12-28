@@ -35,7 +35,7 @@ api.get('/version', (req, res) => {
 });
 api.use(byCredential);
 api.post('/friends', limit(20, 1));   // stops guessing friend codes
-for (const name of ['sessions', 'stats', 'players', 'links', 'friends', 'profile', 'activity', 'keys', 'feedback', 'ai', 'mcp', 'admin']) {
+for (const name of ['sessions', 'stats', 'players', 'links', 'friends', 'profile', 'activity', 'keys', 'feedback', 'ai', 'mcp', 'admin', 'ranking']) {
   api.use(`/${name}`, require(`./routes/${name}`));
 }
 api.use((_, res) => res.status(404).json({ error: 'Not found' }));

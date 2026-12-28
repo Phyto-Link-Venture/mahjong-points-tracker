@@ -44,7 +44,7 @@ function getFanCategories(N, t) {
         { key: 'nineGates',         label: t.fhNineGates,         fan: 'limit' },
         { key: 'heavenly',          label: t.fhHeavenly,          fan: 'limit' },
         { key: 'earthly',           label: t.fhEarthly,           fan: 'limit' },
-        ...(N === 3 ? [{ key: 'fourFlies', label: t.fhFourFlies, fan: 'limit' }] : []),
+        ...(N === 3 ? [{ key: 'noFlowers', label: t.fhNoFlowers, fan: 'limit' }, { key: 'fourFlies', label: t.fhFourFlies, fan: 'limit' }] : []),
       ],
     },
   ];
@@ -64,8 +64,29 @@ async function photoToJpeg(file) {
   } finally { URL.revokeObjectURL(url); }
 }
 
-function FanHelper({ t, settings, ai, onUse, onClose, standalone }) {
-  const [flowers, setFlowers] = useStateFH(0);
+// Flowers, as played in Malaysian 3-player mahjong: https://www.sloperama.com/mahjongg/malaysian.html
+// Own number = 1 fan (seat 1 East, 2 South, 3 West). With 3 players nobody sits 4th, so number 4 counts for everyone.
+// Each animal and face = 1. A complete set of four = 1 more. Someone else's flower = 0.
+const FLOWER_SETS = [
+  { key: 'season', tiles: ['spring', 'summer', 'autumn', 'winter'], numbered: true },
+  { key: 'plant', tiles: ['plum', 'orchid', 'chrys', 'bamboo'], numbered: true },
+  { key: 'animal', tiles: ['cat', 'rat', 'rooster', 'centipede'] },
+  { key: 'face', tiles: ['face1', 'face2', 'face3', 'face4'] },
+];
+function flowerFan(picked, seat, mode) {
+  let fan = 0, all = true;
+  for (const set of FLOWER_SETS) {
+    const have = set.tiles.map(x => !!picked[x]);
+    have.forEach((on, i) => { if (on && (!set.numbered || i + 1 === seat || (mode === 3 && i === 3))) fan++; });
+    if (have.every(Boolean)) fan++; else all = false;
+  }
+  return { fan, all };
+}
+
+function FanHelper({ t, settings, ai, seat: startSeat, onUse, onClose, standalone }) {
+  const [flowers, setFlowers] = useStateFH({});
+  const [flyFlowers, setFlyFlowers] = useStateFH(0);   // a fly may be used as a flower, 1 fan each
+  const [seat, setSeat] = useStateFH(startSeat || 1);
   const [reading, setReading] = useStateFH(false);
   const [photo, setPhoto] = useStateFH(null);   // what the AI read
   const [photoError, setPhotoError] = useStateFH('');
@@ -77,8 +98,9 @@ function FanHelper({ t, settings, ai, onUse, onClose, standalone }) {
 
   const { total, isLimit } = useMemoFH(() => {
     if (manualMax) return { total: settings.maxFan, isLimit: true };
-    let sum = flowers;
-    let limit = false;
+    const fromFlowers = flowerFan(flowers, seat, N);
+    let sum = fromFlowers.fan + flyFlowers;
+    let limit = fromFlowers.all;
     for (const cat of categories) {
       for (const item of cat.items) {
         if (selected[item.key]) {
@@ -89,7 +111,7 @@ function FanHelper({ t, settings, ai, onUse, onClose, standalone }) {
     }
     if (sum >= settings.maxFan) limit = true;
     return { total: limit ? settings.maxFan : sum, isLimit: limit };
-  }, [selected, manualMax, flowers, settings.maxFan]);
+  }, [selected, manualMax, flowers, flyFlowers, seat, settings.maxFan]);
 
   async function readPhoto(e) {
     const file = e.target.files[0];
@@ -99,15 +121,21 @@ function FanHelper({ t, settings, ai, onUse, onClose, standalone }) {
     try {
       const image = await photoToJpeg(file).catch(() => { throw new Error(t.fpFailed); });
       const r = await mjApi('/ai/fan-photo', { token: ai.token, method: 'POST', body: { image, mode: N }, signal: AbortSignal.timeout(50000) });
-      setPhoto(r); setManualMax(false); setFlowers(r.flowers);
+      setPhoto(r); setManualMax(false);
       setSelected(Object.fromEntries(r.keys.map(k => [k, true])));
     } catch (err) { setPhotoError(['TimeoutError', 'AbortError'].includes(err.name) ? t.fpFailed : err.message); }
     finally { setReading(false); }
   }
   const tileName = c => (c === 'X' ? t.flies : /^\d/.test(c) ? c[0] + t['tile_' + c[1]] : t['tile_' + c]);
 
+  function toggleFlower(x) {
+    setManualMax(false);
+    setSelected(prev => ({ ...prev, noFlowers: false }));
+    setFlowers(prev => ({ ...prev, [x]: !prev[x] }));
+  }
   function toggle(key) {
     setManualMax(false);
+    if (key === 'noFlowers') { setFlowers({}); setFlyFlowers(0); }
     setSelected(prev => ({ ...prev, [key]: !prev[key] }));
   }
 
@@ -176,13 +204,29 @@ function FanHelper({ t, settings, ai, onUse, onClose, standalone }) {
           )}
 
           <div style={{ marginBottom: 18 }}>
-            <div className="section-title">{t.flowers}</div>
+            <div className="section-title">{t.flowers} · +{flowerFan(flowers, seat, N).fan + flyFlowers} {t.fanShort}</div>
             <div className="flower-row">
-              <span>{t.fhFlowerEach}</span>
-              <button aria-label={t.fhFlowerLess} disabled={flowers === 0} onClick={() => { setManualMax(false); setFlowers(flowers - 1); }}>−</button>
-              <b aria-live="polite">{flowers}</b>
-              <button aria-label={t.fhFlowerMore} disabled={flowers >= 12} onClick={() => { setManualMax(false); setFlowers(flowers + 1); }}>+</button>
+              <span>{t.flSeat}</span>
+              {[t.east, t.south, t.west, t.north].slice(0, N).map((label, i) => (
+                <button key={i} className={'seat-pick' + (seat === i + 1 ? ' active' : '')} aria-pressed={seat === i + 1} onClick={() => setSeat(i + 1)}>{label} {i + 1}</button>
+              ))}
             </div>
+            {FLOWER_SETS.map(set => (
+              <div key={set.key} className="flower-set">
+                {set.tiles.map((x, i) => (
+                  <button key={x} className={flowers[x] ? 'active' : ''} aria-pressed={!!flowers[x]} onClick={() => toggleFlower(x)}>{t['fl_' + x]}{set.numbered && <sup>{i + 1}</sup>}</button>
+                ))}
+              </div>
+            ))}
+            {N === 3 && (
+              <div className="flower-row">
+                <span>{t.flFly}</span>
+                <button aria-label={t.flFly + ' −'} disabled={flyFlowers === 0} onClick={() => { setManualMax(false); setFlyFlowers(flyFlowers - 1); }}>−</button>
+                <b aria-live="polite">{flyFlowers}</b>
+                <button aria-label={t.flFly + ' +'} disabled={flyFlowers >= 4} onClick={() => { setManualMax(false); setSelected(prev => ({ ...prev, noFlowers: false })); setFlyFlowers(flyFlowers + 1); }}>+</button>
+              </div>
+            )}
+            <p className="pv-hint" style={{ margin: '8px 0 0' }}>{N === 3 ? t.flHint3 : t.flHint4}</p>
           </div>
 
           {categories.map(cat => (

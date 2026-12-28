@@ -76,9 +76,9 @@ router.post('/fan-photo', requireAuth, wrap(async (req, res) => {
   if (typeof image !== 'string' || !image || image.length > 3500000 || !/^[A-Za-z0-9+/=]+$/.test(image)) throw new HttpError(400, 'Invalid image');
   const prompt = `The photo shows a winning Malaysian mahjong hand. List every face-up tile that belongs to the hand, one entry per physical tile, including exposed sets. Look at each tile carefully and count the pips.
 Codes: 1m-9m characters (萬), 1p-9p dots (筒), 1s-9s bamboo (索; 1s is a bird), E S W N winds (東南西北), C red dragon (中), F green dragon (發), P white dragon (blank or framed tile).
-Do not put flower, season or animal tiles in "tiles": count them in "flowers".
+Ignore flower, season, animal and face (picture) tiles completely.
 ${mode === 3 ? 'Joker tiles (飛 / fly) go in "flies" as a count, not in "tiles".' : 'Set "flies" to 0.'}
-If a tile is unreadable, leave it out. Return ONLY JSON: {"tiles":["1p","1p"],"flowers":0,"flies":0}`;
+If a tile is unreadable, leave it out. Return ONLY JSON: {"tiles":["1p","1p"],"flies":0}`;
   let read;
   try {
     const r = await gemini('generateContent', {
@@ -95,7 +95,7 @@ If a tile is unreadable, leave it out. Return ONLY JSON: {"tiles":["1p","1p"],"f
   const tiles = (Array.isArray(read?.tiles) ? read.tiles : []).filter(x => KINDS.includes(x)).slice(0, 20).sort((a, b) => KINDS.indexOf(a) - KINDS.indexOf(b));
   const flies = mode === 3 ? count(read?.flies, 4) : 0;
   const hand = evaluate(tiles, flies);
-  res.json({ complete: !!hand, keys: hand?.keys || [], groups: hand?.groups || (tiles.length ? [tiles] : []), flowers: count(read?.flowers, 12), flies, tileCount: tiles.length + flies });
+  res.json({ complete: !!hand, keys: hand?.keys || [], groups: hand?.groups || (tiles.length ? [tiles] : []), flies, tileCount: tiles.length + flies });
 }));
 
 const HELP = `App help: Record rounds with "+ Record round" or the microphone. Sign in to save games automatically.
