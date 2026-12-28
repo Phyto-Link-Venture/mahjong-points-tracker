@@ -10,6 +10,7 @@ const hashKey = key => crypto.createHash('sha256').update(key).digest('hex');
 // API keys need the "write" scope for anything except GET (MCP is read-only, so it is exempt).
 module.exports = wrap(async (req, res, next) => {
   const auth = req.headers.authorization;
+  res.set('Cache-Control', 'no-store');   // personal answers never stay in the browser cache; a route may choose otherwise
   if (!auth?.startsWith('Bearer ')) return res.status(401).json({ error: 'Unauthorized' });
   const token = auth.slice(7).trim();
 

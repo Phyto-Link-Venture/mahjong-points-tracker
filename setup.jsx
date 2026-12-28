@@ -54,6 +54,7 @@ function PlaceField({ t, authToken, place, setPlace }) {
 
 function Setup({ t, lang, onStart, initial, friends, onAddFriend, authToken, user, preset, onCancelPreset }) {
   const [place, setPlace] = useState({ name: '' });
+  const base = preset?.rules || initial;   // a cup brings its own rules
   const [mode, setMode] = useState(preset?.mode || initial?.mode || 4);
   const [handicap, setHandicap] = useState([0, 0, 0, 0]), [useHandicap, setUseHandicap] = useState(false), [fun, setFun] = useState(true);
   const seatLabels = (m) => m === 3 ? [t.east, t.south, t.west] : [t.east, t.south, t.west, t.north];
@@ -66,16 +67,16 @@ function Setup({ t, lang, onStart, initial, friends, onAddFriend, authToken, use
     return (preset?.names[i] && all.find(p => key(p.seatName) === key(preset.names[i]) || key(p.name) === key(preset.names[i]))?.userId) || null;
   }));
   const [playerColors, setPlayerColors] = useState(initial?.playerColors || MJ.PLAYER_COLORS.slice(0, 4));
-  const [minFan, setMinFan] = useState(initial?.minFan ?? 5);
-  const [maxFan, setMaxFan] = useState(initial?.maxFan ?? 10);
-  const [basePoint, setBasePoint] = useState(initial?.basePoint ?? 1);
-  const [pairwiseLoser, setPairwiseLoser] = useState(initial?.pairwiseLoser ?? true);
-  const [discardShare, setDiscardShare] = useState(initial?.discardShare ?? 'shooter_solo');
-  const [flowerPts, setFlowerPts] = useState(initial?.flowerPts ?? 1);
-  const [flyPts, setFlyPts] = useState(initial?.flyPts ?? 1);
-  const [kongOpenPts, setKongOpenPts] = useState(initial?.kongOpenPts ?? 1);
-  const [kongClosedPts, setKongClosedPts] = useState(initial?.kongClosedPts ?? 2);
-  const [dealerHold, setDealerHold] = useState(initial?.dealerHold ?? false);
+  const [minFan, setMinFan] = useState(base?.minFan ?? 5);
+  const [maxFan, setMaxFan] = useState(base?.maxFan ?? 10);
+  const [basePoint, setBasePoint] = useState(base?.basePoint ?? 1);
+  const [pairwiseLoser, setPairwiseLoser] = useState(base?.pairwiseLoser ?? true);
+  const [discardShare, setDiscardShare] = useState(base?.discardShare ?? 'shooter_solo');
+  const [flowerPts, setFlowerPts] = useState(base?.flowerPts ?? 1);
+  const [flyPts, setFlyPts] = useState(base?.flyPts ?? 1);
+  const [kongOpenPts, setKongOpenPts] = useState(base?.kongOpenPts ?? 1);
+  const [kongClosedPts, setKongClosedPts] = useState(base?.kongClosedPts ?? 2);
+  const [dealerHold, setDealerHold] = useState(base?.dealerHold ?? false);
   const [pointValue, setPointValue] = useState(initial?.pointValue ?? 0.10);
 
   const seats = seatLabels(mode);

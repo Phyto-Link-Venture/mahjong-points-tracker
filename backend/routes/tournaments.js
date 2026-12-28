@@ -1,4 +1,5 @@
 const router = require('express').Router();
+const { Prisma } = require('@prisma/client');
 const prisma = require('../db');
 const requireAuth = require('../middleware/requireAuth');
 const { wrap, HttpError } = require('../lib/http');
@@ -10,14 +11,14 @@ router.use(requireAuth, requireAuth.humanOnly);
 
 const plays = (t, id) => t.ownerId === id || t.players.some(p => p.userId === id);
 async function find(req) {
-  const t = await prisma.tournament.findFirst({ where: { id: req.params.id, deletedAt: null } });
+  const t = await prisma.tournament.findFirst({ where: { id: req.params.id, deletedAt: null, cup: { equals: Prisma.DbNull } } });
   if (!t || !plays(t, req.user.id)) throw new HttpError(404, 'Not found');
   return t;
 }
 const view = (t, me) => ({ id: t.id, name: t.name, createdAt: t.createdAt, owner: t.ownerId === me, players: t.players.map(p => ({ name: p.name, userId: p.userId, me: p.userId === me })), sittings: t.sittings, standings: standings(t.players, t.sittings), done: t.sittings.flat().every(x => x.scores) });
 
 router.get('/', wrap(async (req, res) => {
-  const rows = await prisma.tournament.findMany({ where: { deletedAt: null, OR: [{ ownerId: req.user.id }, { players: { array_contains: [{ userId: req.user.id }] } }] }, orderBy: { createdAt: 'desc' }, take: 30 });
+  const rows = await prisma.tournament.findMany({ where: { deletedAt: null, cup: { equals: Prisma.DbNull }, OR: [{ ownerId: req.user.id }, { players: { array_contains: [{ userId: req.user.id }] } }] }, orderBy: { createdAt: 'desc' }, take: 30 });
   res.json({ tournaments: rows.map(t => { const v = view(t, req.user.id); return { id: t.id, name: t.name, createdAt: t.createdAt, players: t.players.length, done: v.done, winner: v.done ? v.standings[0].name : null }; }) });
 }));
 router.post('/', wrap(async (req, res) => {

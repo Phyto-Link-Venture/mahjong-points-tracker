@@ -5,7 +5,7 @@ window.mjApi = async function (path, { token, method = 'GET', body, signal } = {
   const timer = limit && setTimeout(() => limit.abort(), 20000);
   let res;
   try { res = await fetch('/api' + path, {
-    method, signal: signal || limit.signal,
+    method, cache: 'no-store', signal: signal || limit.signal,
     headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   }); } catch (e) {

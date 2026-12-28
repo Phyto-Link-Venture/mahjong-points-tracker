@@ -47,6 +47,8 @@ const STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS "Tournament" (
     "id" TEXT PRIMARY KEY, "ownerId" TEXT NOT NULL, "name" TEXT NOT NULL, "players" JSONB NOT NULL, "sittings" JSONB NOT NULL,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "deletedAt" TIMESTAMP(3))`,
+  `ALTER TABLE "Tournament" ADD COLUMN IF NOT EXISTS "cup" JSONB, ADD COLUMN IF NOT EXISTS "code" TEXT`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS "Tournament_code_key" ON "Tournament"("code")`,
   `CREATE INDEX IF NOT EXISTS "Tournament_ownerId_idx" ON "Tournament"("ownerId")`,
 
   `CREATE TABLE IF NOT EXISTS "PlayerLink" (

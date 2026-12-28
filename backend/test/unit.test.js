@@ -119,3 +119,27 @@ const { cleanLook } = require('../lib/look');
 test('a look is cleaned', () => {
   assert.deepEqual(cleanLook({ color: 'red', flag: '龙龙', name: ' 一二三四五六七八九 ', sound: 'x', tier: { lion: true } }), { color: null, flag: '龙', name: '一二三四五六七八', gold: true, sound: 'none' });
 });
+
+test('cup: hand values, cleaning, ranking and draws', () => {
+  const C = require('../lib/cup'), MJ = require('../lib/scoring'), S = { mode: 3, minFan: 5, maxFan: 10, basePoint: 1, discardShare: 'shooter_solo' };
+  const win = x => MJ.computeDeltas({ winnerIdx: 0, fan: 10, bonuses: [], outcome: 'self', ...x }, S, 0);
+  assert.deepEqual(win({}), [80, -40, -40]);
+  assert.deepEqual(win({ limitPoints: 40 }), win({}));
+  assert.deepEqual(win({ limitPoints: 128 }), [256, -128, -128]);
+  assert.deepEqual(win({ limitPoints: 80, outcome: 'discard', discarderIdx: 2 }), [120, 0, -120]);
+  assert.deepEqual(win({ limitPoints: 128, fan: 5 }), [20, -10, -10], 'only a limit hand uses it');
+  const cup = C.cleanCup({ size: 36, start: 500, stages: [{ groups: 2, minutes: 60, starts: ['11:00', 'x'] }, { groups: 4 }], hands: [{ key: 'a', name: 'A', points: 1e9 }, {}] });
+  assert.deepEqual(cup.stages.map(s => s.size), [36, 18, 9, 3]); assert.deepEqual(cup.stages[0].starts, ['11:00', '']); assert.equal(cup.stages[1].groups, 1); assert.equal(cup.hands.length, 1);
+  for (const size of Object.keys(C.SIZES).map(Number)) {
+    const t = { cup: C.cleanCup({ size }), players: Array.from({ length: size + 2 }, (_, i) => ({ name: 'p' + i })), sittings: [] };
+    t.players[1].out = true;
+    for (let s = 0; s < t.cup.stages.length; s++) {
+      const n = C.nextDraw(t); assert.equal(n.who.length, t.cup.stages[s].size); assert.ok(!n.who.includes(1));
+      if (s) { const r = C.ranking(t, s - 1); assert.deepEqual([...n.who].sort(), r.slice(0, n.who.length).map(x => x.p).sort()); }
+      const met = C.metIn(t.sittings.at(-1)); t.sittings.push(C.draw(n.who, met));
+      assert.equal(new Set(t.sittings[s].flatMap(c => c.seats)).size, n.who.length);
+      assert.ok(C.nextDraw(t).error); t.sittings[s].forEach((c, i) => { c.scores = [i + 5, -5, -i]; });
+    }
+    assert.ok(C.doneCup(t)); assert.equal(C.nextDraw(t).error, 'The cup is finished');
+  }
+});

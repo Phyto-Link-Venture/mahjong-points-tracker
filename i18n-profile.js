@@ -151,6 +151,9 @@ Object.assign(window.I18N.zh, {
 // Server messages and activity entries arrive in English; show them in Chinese when the app is in Chinese
 (function () {
   const PAIRS = [
+    ['Pick two players', '请选两位选手。'], ['This table already has a result', '这桌已经有成绩，不能换座位。'], ['Cup code not found', '找不到此大赛码。'], ['The cup is full', '名额已满。'], ['This name is already in the cup', '这个名字已经在名单里。'], ['The draw is done, sign-up is closed', '已经抽签，报名截止。'], ['The draw is already done', '已经抽过签了。'],
+    ['Some tables have no result yet', '还有桌没交成绩。'], ['The number of players must be a multiple of 3', '人数必须是 3 的倍数。'], ['Not enough players for this cup', '报名人数还不够开赛。可以把名额改小。'], ['The cup is finished', '大赛已经结束。'], ['This round already has results', '这一轮已经有成绩，不能取消抽签。'],
+    ['The points of a table must add up', '三个人的积分加起来不对。'], ['The next round is already drawn', '下一轮已经抽签，不能再改。'], ['Only the organiser can change a saved result', '成绩已交，只有主办人能修改。'], ['This substitute cannot play here', '这位替补不能上场。'], ['This player can no longer come back', '这位选手已经不能回来了。'], ['Too many cups', '你的大赛太多了，请先删除旧的。'], ['Invalid number of players', '人数不正确。'],
     ['Network error', '网络连接失败，请检查网络后重试。'], ['Server error', '服务器出错，请稍后重试。'], ['Too many requests, please wait a moment', '操作太频繁，请稍后再试。'],
     ['Invalid credentials', '邮箱或密码错误。'], ['Email already registered', '此邮箱已注册，请直接登录。'], ['Password must be at least 6 characters', '密码至少 6 位。'], ['Name is required', '请填写昵称。'], ['Invalid value', '请检查填写的内容。'],
     ['Invalid Google credential', 'Google 登录失败。'], ['Google email is not verified', 'Google 邮箱尚未验证。'], ['Unauthorized', '请先登录。'], ['Invalid or expired token', '登录已过期，请重新登录。'],

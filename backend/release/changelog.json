@@ -1,7 +1,30 @@
 {
-  "latest": "3.0.0",
+  "latest": "3.0.1",
   "minimumSupported": "1.0.0",
   "releases": [
+    {
+      "version": "3.0.1",
+      "date": "2026-12-28",
+      "title": "Knockout cup",
+      "titleZh": "麻将大赛",
+      "items": [
+        {
+          "type": "feature",
+          "text": "Knockout cup for 9 to 72 players: poster, sign-up by code, link or QR code, electronic draw or tables arranged by hand, groups and times, reserves, and a podium.",
+          "textZh": "9 到 72 人淘汰赛：海报、链接或扫码报名、电子抽签或主办人排桌、分组和时间、候补换人、颁奖台。"
+        },
+        {
+          "type": "feature",
+          "text": "Cup matches have a countdown, starting points, and fixed points for each limit hand, such as 128 for big four winds with 4 flies.",
+          "textZh": "大赛对局有倒计时、起始积分，每种爆牌有固定积分，例如大四喜四飞 128。"
+        },
+        {
+          "type": "fix",
+          "text": "After more than a day, the app could keep asking the server for the same thing and not save new rounds. Fixed.",
+          "textZh": "修复：隔一天以上再打开时，App 可能一直重复请求，新的局数没有保存。"
+        }
+      ]
+    },
     {
       "version": "3.0.0",
       "date": "2026-12-28",

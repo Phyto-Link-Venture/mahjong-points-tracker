@@ -151,20 +151,25 @@ function MemberRow({ t, m, worn, group, titles, busy, act, onRemove }) {
 }
 
 // ---------- Tournament night ----------
-function Tournaments({ t, authToken, friends }) {
+function Tournaments({ t, authToken, friends, first = 'night' }) {
+  const [kind, setKind] = useStateCO(first);
   const [rows, setRows] = useStateCO(null), [open, setOpen] = useStateCO(null), [error, setError] = useStateCO('');
   const load = () => mjApi('/tournaments', { token: authToken }).then(r => setRows(r.tournaments)).catch(e => setError(e.message));
   useEffectCO(() => { load(); }, []);
+  if (kind === 'cup' && open) return open === 'new' ? <CupForm t={t} authToken={authToken} onBack={() => setOpen(null)} onDone={c => setOpen(c.id)} /> : <Cup t={t} authToken={authToken} friends={friends} id={open} onBack={() => setOpen(null)} />;
   if (open === 'new') return <NewTournament t={t} authToken={authToken} friends={friends} onBack={() => setOpen(null)} onDone={id => { setOpen(id); load(); }} />;
   if (open) return <Tournament t={t} authToken={authToken} id={open} onBack={() => { setOpen(null); load(); }} />;
   return (
     <div>
+      <div className="chips">{['night', 'cup'].map(k => <button key={k} className={kind === k ? 'active' : ''} aria-pressed={kind === k} onClick={() => setKind(k)}>{t['cuK_' + k]}</button>)}</div>
+      {kind === 'cup' ? <Cups t={t} authToken={authToken} friends={friends} onOpen={setOpen} /> : <>
       <Alert>{error}</Alert>
       <p className="pv-hint">{t.toHow}</p>
       <button className="btn btn-primary btn-block btn-lg" onClick={() => setOpen('new')}>{t.toNew}</button>
       <div style={{ height: 14 }} />
       {!rows && !error && <Skeleton rows={2} />}
       {rows?.map(r => <button key={r.id} className="pv-row club-row" onClick={() => setOpen(r.id)}><span aria-hidden="true">{r.done ? '🏆' : '🀄'}</span><div style={{ flex: 1, minWidth: 0 }}><div className="pv-name">{r.name}</div><div className="pv-sub">{dateOf(r.createdAt)} · {put(t.clMembers, { n: r.players })}{r.winner ? ` · ${put(t.toChampion, { name: r.winner })}` : ''}</div></div>›</button>)}
+      </>}
     </div>
   );
 }
@@ -246,9 +251,10 @@ function TournamentResult({ t, authToken, settings, players, rounds }) {
   const x = settings.tournament;
   if (!x || !authToken) return null;
   async function send() {
-    try { await mjApi(`/tournaments/${x.id}/result`, { token: authToken, method: 'PUT', body: { sitting: x.sitting, table: x.table, scores: MJ.computeTotals(rounds, settings) } }); setState('sent'); } catch (e) { setState(e.message); }
+    const scores = MJ.computeTotals(rounds, settings);
+    try { await mjApi(x.cup ? `/cups/${x.id}/result` : `/tournaments/${x.id}/result`, { token: authToken, method: 'PUT', body: x.cup ? { stage: x.stage, table: x.table, scores } : { sitting: x.sitting, table: x.table, scores } }); setState('sent'); } catch (e) { setState(e.message); }
   }
-  return <div className="pv-card"><div className="pv-sub">🏆 {x.name} · {put(t.toRound, { n: x.sitting + 1 })} · {put(t.toTable, { n: x.table + 1 })}</div><button className="btn btn-primary btn-block" style={{ marginTop: 8 }} disabled={state === 'sent' || !rounds.length} onClick={send}>{state === 'sent' ? `✓ ${t.toSent}` : t.toSend}</button>{state && state !== 'sent' && <Alert>{state}</Alert>}</div>;
+  return <div className="pv-card"><div className="pv-sub">🏆 {x.name} · {x.cup ? cupStageName(t, Array(x.stages).fill(0), x.stage) : put(t.toRound, { n: x.sitting + 1 })} · {put(t.toTable, { n: x.table + 1 })}</div><button className="btn btn-primary btn-block" style={{ marginTop: 8 }} disabled={state === 'sent' || !rounds.length} onClick={send}>{state === 'sent' ? `✓ ${t.toSent}` : t.toSend}</button>{state && state !== 'sent' && <Alert>{state}</Alert>}</div>;
 }
 
 // ---------- My look ----------
@@ -287,6 +293,7 @@ function MatchExtras({ t, settings, players, rounds }) {
   const totals = MJ.computeTotals(rounds, settings), r = settings.revenge, h = settings.handicap;
   const gap = r ? totals[r.from] - totals[r.to] : 0;
   return <>
+    {settings.tournament?.cup && <CupBar t={t} settings={settings} players={players} rounds={rounds} />}
     {r && <div className="revenge-bar"><span aria-hidden="true">⚔️</span><b>{put(t.rvgBar, { a: players[r.from], b: players[r.to] })}</b><em>{gap === 0 ? '0' : put(gap > 0 ? t.rvgLead : t.rvgBehind, { n: Math.abs(gap) })}</em></div>}
     {h?.some(Boolean) && <div className="pv-card handicap"><div className="section-title">{t.haTable} <small>{t.haReal}</small></div>{totals.map((v, i) => ({ i, v: v + (h[i] || 0) })).sort((a, b) => b.v - a.v).map(p => <div key={p.i} className="pv-line"><span style={{ flex: 1 }}>{players[p.i]}{h[p.i] ? <span className="pv-sub"> ({sign(h[p.i])})</span> : ''}</span><b style={{ fontFamily: 'var(--mono)' }}>{sign(p.v)}</b></div>)}</div>}
   </>;
@@ -298,4 +305,4 @@ function RevengeResult({ t, authToken, sessionId, settings, players, rounds }) {
   async function claim() { try { const x = await mjApi('/look/revenge?tz=' + zone(), { token: authToken, method: 'POST', body: { sessionId } }); setState(x.given ? 'given' : 'taken'); } catch (e) { setState(e.message); } }
   return <div className="season" style={{ textAlign: 'center' }}><b style={{ font: '700 19px var(--serif)', color: 'var(--gold)' }}>{gap > 0 ? '⚔️ ' : ''}{put(gap > 0 ? t.rvgWin : gap < 0 ? t.rvgLose : t.rvgTie, names)}</b>{gap > 0 && authToken && <button className="btn btn-primary btn-block" style={{ marginTop: 10 }} disabled={['given', 'taken'].includes(state)} onClick={claim}>{['given', 'taken'].includes(state) ? `✓ ${t.rwTaken}` : `🎁 ${put(t.rwTake, { n: 30 })}`}</button>}{state && !['given', 'taken'].includes(state) && <Alert>{state}</Alert>}</div>;
 }
-Object.assign(window, { PlayTogether, MatchExtras, RevengeResult, TournamentResult, startWith, Alert, putText: put });
+Object.assign(window, { Tournaments, PlayTogether, MatchExtras, RevengeResult, TournamentResult, startWith, Alert, putText: put });

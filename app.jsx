@@ -11,6 +11,7 @@ const API = '/api';
 const watchMatch = window.location.hash.match(/^#watch\/(.+)$/);
 const WATCH_ID = watchMatch ? watchMatch[1] : null;
 const addFromHash = () => window.location.hash.match(/^#add\/([A-Za-z0-9]{8})$/)?.[1] || null;
+const cupFromHash = () => window.location.hash.match(/^#cup\/([A-Za-z0-9]{8})$/)?.[1] || null;
 const claimFromHash = () => window.location.hash.match(/^#claim\/([\w-]+)$/)?.[1] || null;
 
 function App() {
@@ -66,6 +67,7 @@ function App() {
   const autoSyncTimer = React.useRef(null);
   const [claimToken, setClaimToken] = useStateA(claimFromHash);
   const [addCode, setAddCode] = useStateA(addFromHash);
+  const [cupCode, setCupCode] = useStateA(cupFromHash);
   const [friends, setFriends] = useStateA(null);
   const [showMore, setShowMore] = useStateA(false);
   const [preset, setPreset] = useStateA(null);   // seats prepared by a tournament or a revenge match
@@ -88,10 +90,10 @@ function App() {
 
   useEffectA(() => {
     const onSetup = e => {
-      const go = () => { setPreset({ ...e.detail, key: Date.now() }); setShowStats(false); };
+      const go = () => { setPreset({ ...e.detail, key: Date.now() }); setShowStats(false); setExtra(null); if (cupFromHash()) closeClaim(); };
       const now = live.current;
       if (!now.settings) return go();
-      setShowStats(false);
+      setShowStats(false); setExtra(null);
       setConfirm({ msg: !now.rounds.length ? now.t.confirmResetEmpty : now.authUser ? now.t.confirmReset : now.t.confirmResetSignedOut, onYes: () => { if (clearGame()) go(); } });
     };
     const onLook = () => reloadFriends().catch(() => {});
@@ -99,7 +101,7 @@ function App() {
     return () => { window.removeEventListener('mj-setup', onSetup); window.removeEventListener('mj-look', onLook); };
   }, []);
   useEffectA(() => {
-    const onHash = () => { setClaimToken(claimFromHash()); setAddCode(addFromHash()); };
+    const onHash = () => { setClaimToken(claimFromHash()); setAddCode(addFromHash()); setCupCode(cupFromHash()); };
     window.addEventListener('hashchange', onHash);
     mjApi('/ai/status').then(r => setAiReady(r.ready)).catch(() => {});
     return () => window.removeEventListener('hashchange', onHash);
@@ -117,6 +119,9 @@ function App() {
     };
     const onRenewed = e => {
       if (e.detail.old !== live.current.authToken) return;
+      const read = x => { try { return JSON.parse(atob(x.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); } catch { return {}; } };
+      const was = read(e.detail.old), now = read(e.detail.token);
+      if (now.id !== was.id || !(now.iat > was.iat)) return;   // only a newer sign-in of the same account
       live.current.authToken = e.detail.token;
       setAuthToken(e.detail.token);
       try { localStorage.setItem(AUTH_KEY, JSON.stringify({ user: live.current.authUser, token: e.detail.token })); } catch {}
@@ -334,7 +339,7 @@ function App() {
     };
     const once = { fun: cfg.fun, looks: cfg.looks?.some(Boolean) ? cfg.looks : undefined, handicap: cfg.handicap, revenge: cfg.revenge, tournament: cfg.tournament };   // this match only
     const place = cfg.place || undefined;   // only with this match, never remembered for the next one
-    try { localStorage.setItem(LAST_SETTINGS_KEY, JSON.stringify({ ...newSettings, names: cfg.names })); } catch {}
+    if (!cfg.tournament?.cup) try { localStorage.setItem(LAST_SETTINGS_KEY, JSON.stringify({ ...newSettings, names: cfg.names })); } catch {}   // cup rules are for that match only
     setSettings({ ...newSettings, ...once, place });
     setPreset(null); window.mjSpeak?.('start');
     setPlayers(cfg.names);
@@ -416,7 +421,7 @@ function App() {
   }
   function closeClaim() {
     history.replaceState(null, '', window.location.pathname);
-    setClaimToken(null); setAddCode(null);
+    setClaimToken(null); setAddCode(null); setCupCode(null);
   }
   const openStats = tab => { setStatsTab(tab); setStatsNotice(''); setShowStats(true); };
   const topButtons = (
@@ -445,9 +450,11 @@ function App() {
       {showAuth && <AuthModal t={t} isAdmin={isAdmin} authUser={authUser} notice={authNotice} unseenNews={unseenNews} onOpen={openFrom} onLogin={handleLogin} onLogout={handleLogout} onClose={() => { setShowAuth(false); setAuthNotice(''); }} />}
       {showFeedback && <FeedbackSheet t={t} authToken={authToken} onClose={() => setShowFeedback(false)} />}
       {showJoin && <JoinSheet t={t} onJoin={id => { setWatchingSessionId(id); setShowJoin(false); }} onClose={() => setShowJoin(false)} />}
-      {!claimToken && !addCode && showOnboarding && <OnboardingModal t={t} onDone={dismissOnboarding} />}
-      {!claimToken && !addCode && <IOSInstallBanner t={t} />}
-      {!claimToken && !addCode && showAndroidBanner && <AndroidInstallBanner t={t} prompt={androidPrompt} onDismiss={dismissAndroidBanner} />}
+      {cupCode && !claimToken && <CupLink t={t} code={cupCode} authUser={authUser} authToken={authToken} friends={friends} onSignIn={() => setShowAuth(true)} onClose={closeClaim} />}
+      {extra === 'tour' && authToken && <Sheet t={t} title={t.tour} onClose={() => setExtra(null)}><Tournaments t={t} authToken={authToken} friends={friends} first="cup" /></Sheet>}
+      {!claimToken && !addCode && !cupCode && showOnboarding && <OnboardingModal t={t} onDone={dismissOnboarding} />}
+      {!claimToken && !addCode && !cupCode && <IOSInstallBanner t={t} />}
+      {!claimToken && !addCode && !cupCode && showAndroidBanner && <AndroidInstallBanner t={t} prompt={androidPrompt} onDismiss={dismissAndroidBanner} />}
       {(extra === 'guide' || extra === 'fx') && <Sheet t={t} title={extra === 'guide' ? t.guideTitle : t.setTitle} onClose={() => setExtra(null)}>{extra === 'guide' ? <FanGuide t={t} mode={settings?.mode} /> : <FxSettings t={t} />}</Sheet>}
       <VersionGate t={t} />
     </>
@@ -484,6 +491,7 @@ function App() {
         </div>
         {waitingBar}
         <div className="content">
+          <div className="fun-row" style={{ marginBottom: 0 }}><button className="home-cup" onClick={() => (authToken ? setExtra('tour') : setShowAuth(true))}>🏆 {t.cuHome}</button></div>
           <Setup key={(friends ? 'signed-in' : 'guest') + (preset?.key || '')} preset={preset} onCancelPreset={() => setPreset(null)} user={authUser} friends={friends} onAddFriend={() => openStats('friends')} t={t} lang={lang} authToken={authToken} onStart={startSession} initial={(() => { try { const s = localStorage.getItem(LAST_SETTINGS_KEY); return s ? JSON.parse(s) : null; } catch { return null; } })()} />
           <div className="fun-row wrap"><button onClick={() => setExtra('guide')}>📖 {t.guideTitle}</button><button onClick={() => setExtra('fx')}>🔊 {t.setTitle}</button></div>
           <div style={{ textAlign: 'center', paddingBottom: 8 }}>
@@ -686,7 +694,7 @@ function App() {
           sessionId={backendSessionId} authToken={authToken} onShow={setExtra}
           onRematch={rematch} onClose={() => setShowSummary(false)} />
       )}
-      {extra && extra !== 'guide' && extra !== 'fx' && React.createElement({ tv: TvMode, replay: Replay, news: Newspaper, treat: Treat }[extra], { t, settings, players, rounds, sessionId: backendSessionId, authToken, onClose: () => setExtra(null) })}
+      {extra && !['guide', 'fx', 'tour'].includes(extra) && React.createElement({ tv: TvMode, replay: Replay, news: Newspaper, treat: Treat }[extra], { t, settings, players, rounds, sessionId: backendSessionId, authToken, onClose: () => setExtra(null) })}
       {extra !== 'tv' && <EffectLayer authToken={authToken} t={t} settings={settings} players={players} rounds={rounds} sessionId={backendSessionId} />}
       <RecordAlert t={t} authToken={authToken} sessionId={backendSessionId} settings={settings} players={players} rounds={rounds} />
       {undoBuffer && (

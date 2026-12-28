@@ -160,6 +160,8 @@ model Tournament {
   name      String
   players   Json
   sittings  Json
+  cup       Json?
+  code      String?   @unique
   createdAt DateTime  @default(now())
   deletedAt DateTime?
 

@@ -6,6 +6,7 @@ const { errorHandler } = require('./lib/http');
 const release = require('./lib/release');
 
 const app = express();
+app.set('etag', false);   // a 304 makes the browser reuse old headers, including an old X-Renewed-Token
 app.set('trust proxy', 1);   // nginx is the only thing in front
 app.use(cors({ origin: true }));
 app.use(express.json({ limit: '4mb' }));
@@ -25,6 +26,8 @@ api.use('/watch/code', limit(30, 1));
 api.use('/links/invites', limit(60, 1));
 api.use('/friends/code', limit(30, 1));
 api.use('/groups/join', limit(20, 1));
+api.use('/cups/join', limit(20, 1));
+api.use('/cups/code', limit(30, 1));
 api.use('/auth', require('./routes/auth'));
 api.use('/watch', require('./routes/watch'));
 api.get('/health', (_, res) => res.json({ ok: true, ts: Date.now(), version: release.latest }));
@@ -36,7 +39,7 @@ api.get('/version', (req, res) => {
 });
 api.use(byCredential);
 api.post('/friends', limit(20, 1));   // stops guessing friend codes
-for (const name of ['sessions', 'stats', 'players', 'links', 'friends', 'profile', 'activity', 'keys', 'feedback', 'ai', 'mcp', 'admin', 'ranking', 'places', 'insights', 'photos', 'groups', 'tournaments', 'look']) {
+for (const name of ['sessions', 'stats', 'players', 'links', 'friends', 'profile', 'activity', 'keys', 'feedback', 'ai', 'mcp', 'admin', 'ranking', 'places', 'insights', 'photos', 'groups', 'tournaments', 'cups', 'look']) {
   api.use(`/${name}`, require(`./routes/${name}`));
 }
 api.use((_, res) => res.status(404).json({ error: 'Not found' }));

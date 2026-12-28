@@ -28,6 +28,8 @@ function RoundEntry({ fanAi, t, settings, players, dealerIdx, initial, onSave, o
   const [notes, setNotes] = useStateRE(initial?.notes || "");
   const [simplePays, setSimplePays] = useStateRE(initial?.simple?.winnerPays || {});
   const [hand, setHand] = useStateRE(initial?.hand || []);   // for the hand collection, never used for points
+  const cupHands = settings.tournament?.hands || [], [cupHand, setCupHand] = useStateRE(initial?.cupHand || null);
+  const limitHand = !simpleMode && ['self', 'discard'].includes(outcome) && Number(fan) >= settings.maxFan ? cupHands.find(h => h.key === cupHand) : null;
   const [showFanHelper, setShowFanHelper] = useStateRE(false);
   const [openLoserPicker, setOpenLoserPicker] = useStateRE(null);
 
@@ -61,10 +63,10 @@ function RoundEntry({ fanAi, t, settings, players, dealerIdx, initial, onSave, o
       outcome, winnerIdx, discarderIdx, fan: Number(fan),
       loserFans, bonuses,
       penaltyIdx, penaltyPoints: Number(penaltyPoints),
-      simpleMode, simple: { winnerPays: simplePays },
+      simpleMode, simple: { winnerPays: simplePays }, limitPoints: limitHand?.points,
     };
     return MJ.computeDeltas(round, settings, dealerIdx);
-  }, [outcome, winnerIdx, discarderIdx, fan, loserFans, bonuses, penaltyIdx, penaltyPoints, simpleMode, simplePays, settings, dealerIdx]);
+  }, [outcome, winnerIdx, discarderIdx, fan, loserFans, bonuses, penaltyIdx, penaltyPoints, simpleMode, simplePays, settings, dealerIdx, limitHand]);
 
   const canSave = (() => {
     if (outcome === 'draw') return true;
@@ -92,6 +94,7 @@ function RoundEntry({ fanAi, t, settings, players, dealerIdx, initial, onSave, o
       simpleMode,
       simple: simpleMode ? { winnerPays: simplePays } : null,
       notes,
+      ...(limitHand ? { cupHand: limitHand.key, cupHandName: limitHand.name, limitPoints: limitHand.points } : {}),
     });
   }
 
@@ -267,6 +270,8 @@ function RoundEntry({ fanAi, t, settings, players, dealerIdx, initial, onSave, o
               )}
             </div>
           )}
+
+          {cupHands.length > 0 && !simpleMode && ['self', 'discard'].includes(outcome) && Number(fan) >= settings.maxFan && <CupHandPicker t={t} hands={cupHands} value={cupHand} onPick={h => { setCupHand(h?.key || null); if (h && HAND_ART[h.key]) setHand([h.key]); }} />}
 
           {/* Simple-mode: winner pays direct */}
           {(outcome === 'self' || outcome === 'discard') && simpleMode && winnerIdx != null && (

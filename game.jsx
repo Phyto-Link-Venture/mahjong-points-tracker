@@ -87,8 +87,8 @@ function Game({ t, settings, players, rounds, onAddRound, onShowReview, onShowEx
 function summarize(r, players, t) {
   if (r.outcome === 'draw') return t.drawAll;
   if (r.outcome === 'penalty') return `${t.penaltyOn}: ${players[r.penaltyIdx]}`;
-  if (r.outcome === 'self') return `${players[r.winnerIdx]} · ${t.selfDraw} · ${r.fan}${t.fanShort}`;
-  if (r.outcome === 'discard') return `${players[r.winnerIdx]} ← ${players[r.discarderIdx]} · ${r.fan}${t.fanShort}`;
+  if (r.outcome === 'self') return `${players[r.winnerIdx]} · ${t.selfDraw} · ${r.fan}${t.fanShort}${r.cupHandName ? ` · ${r.cupHandName}` : ''}`;
+  if (r.outcome === 'discard') return `${players[r.winnerIdx]} ← ${players[r.discarderIdx]} · ${r.fan}${t.fanShort}${r.cupHandName ? ` · ${r.cupHandName}` : ''}`;
   return '';
 }
 

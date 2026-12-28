@@ -92,6 +92,8 @@
     // Limit hand (winner reached maxFan) → payout doubles
     const isLimit = Number(round.fan) >= settings.maxFan;
     if (isLimit) basePts *= 2;
+    // Cup matches: the hand has its own value, paid by each opponent on a 3-player self-draw (a normal limit hand is 40)
+    if (isLimit && Number(round.limitPoints) > 0) basePts = Number(round.limitPoints) / 2;
 
     const share = settings.discardShare || 'standard';
 

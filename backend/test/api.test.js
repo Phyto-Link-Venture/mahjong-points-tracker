@@ -519,3 +519,66 @@ test('a win shout is only heard by people who shared a match, and can be deleted
   assert.equal((await call('GET', '/look', { token: b.token })).data.look.sound, 'none');
   assert.equal((await hear(a.token)).status, 404);
 });
+
+test('cup: sign-up by code, draw, substitute, results and podium', async () => {
+  const [o, a, z] = [zw, yen, kx];
+  assert.equal((await call('POST', '/cups', { token: o, body: { name: 'X', cup: { size: 10 } } })).status, 400);
+  let { cup: c } = (await call('POST', '/cups', { token: o, body: { name: '麻将大赛', cup: { size: 9, start: 500, prizes: ['RM 1288'], hands: [{ key: 'bigWinds', name: '大四喜', points: 80 }] } } })).data;
+  const url = `/cups/${c.id}`, go = async (method, path, body, token = o) => { const r = await call(method, url + path, { token, body }); if (r.data.cup) c = r.data.cup; return r.status; };
+  assert.equal(c.cup.stages.length, 2); assert.equal((await call('GET', url, { token: z })).status, 404);
+  assert.equal((await call('GET', '/tournaments/' + c.id, { token: o })).status, 404);
+  assert.equal((await call('POST', '/cups/join', { token: a, body: { code: 'AAAAAAAA' } })).status, 404);
+  assert.equal((await call('POST', '/cups/join', { token: a, body: { code: c.code } })).status, 200);
+  assert.equal((await call('POST', '/cups/join', { token: a, body: { code: c.code } })).data.cup.players.length, 1);
+  assert.equal((await call('POST', '/cups/join', { token: a, body: { code: c.code } })).data.cup.players[0].paid, undefined);
+  assert.equal(await go('POST', '/players', { names: ['P1'] }, a), 403);
+  assert.equal(await go('POST', '/players', { names: ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7'] }), 200);
+  assert.equal(await go('POST', '/players', { names: ['p1'] }), 409);
+  assert.equal(await go('POST', '/draw', { stage: 0 }), 409, '8 players do not fill the tables');
+  assert.equal(await go('POST', '/players', { names: ['P8', 'Reserve'] }), 200);
+  const mineId = (await call('GET', '/friends', { token: o })).data.me.userId;
+  assert.equal(await go('POST', '/players', { userId: mineId, name: 'p8' }), 200); assert.equal(c.players.length, 10); assert.equal(c.players[8].me, true);
+  assert.equal(await go('PATCH', '/players/1', { paid: true }), 200); assert.equal(c.players[1].paid, true);
+  const twice = await Promise.all([go('POST', '/draw', { stage: 0 }), go('POST', '/draw', { stage: 0 })]);
+  assert.deepEqual(twice.sort(), [200, 409]); assert.equal(c.sittings[0].tables.length, 3);
+  assert.equal((await call('POST', '/cups/join', { token: z, body: { code: c.code } })).status, 409);
+  assert.equal(await go('PATCH', '/players/2', { sub: 9 }), 200);
+  assert.equal(c.players[2].out, true); assert.ok(c.sittings[0].tables.some(t => t.seats.includes(9)));
+  assert.equal(await go('PATCH', '/players/3', { sub: 9 }), 409);
+  const pre = await call('GET', '/cups/code/' + c.code);   // no sign-in needed, and no names
+  assert.equal(pre.status, 200); assert.equal(pre.data.open, false); assert.ok(!JSON.stringify(pre.data).includes('P1'));
+  assert.equal((await call('GET', '/cups/code/AAAAAAAA')).status, 404);
+  const [p0, p1] = [c.sittings[0].tables[0].seats[0], c.sittings[0].tables[2].seats[1]];
+  assert.equal(await go('PUT', '/seats', { stage: 0, a: p0, b: p1 }, a), 403); assert.equal(await go('PUT', '/seats', { stage: 0, a: p0, b: p0 }), 400);
+  assert.equal(await go('PUT', '/seats', { stage: 0, a: p0, b: p1 }), 200);
+  assert.equal(c.sittings[0].tables[0].seats[0], p1); assert.equal(c.sittings[0].tables[2].seats[1], p0); assert.deepEqual(c.cup.manual, [0]);
+  assert.equal(new Set(c.sittings[0].tables.flatMap(t => t.seats)).size, 9);
+  assert.equal(await go('DELETE', '/draw'), 200); assert.deepEqual(c.cup.manual, []);
+  assert.equal((await call('GET', '/cups/code/' + c.code)).data.open, true);
+  assert.equal(await go('POST', '/draw', { stage: 0, byHand: true }), 200); assert.deepEqual(c.cup.manual, [0]); assert.equal(c.sittings[0].tables[0].seats[0], 0);
+  const mine = c.sittings[0].tables.findIndex(t => t.seats.includes(0)), others = [0, 1, 2].filter(i => i !== mine);
+  assert.equal(await go('PUT', '/result', { stage: 0, table: others[0], scores: [1, 0, -1] }, a), 403);
+  assert.equal(await go('PUT', '/result', { stage: 0, table: mine, scores: [5, 5, 5] }, a), 400);
+  assert.equal(await go('PUT', '/result', { stage: 0, table: mine, scores: [100, -40, -60] }, a), 200);
+  assert.equal(await go('PUT', '/result', { stage: 0, table: mine, scores: [200, -100, -100] }, a), 409);
+  assert.equal(await go('DELETE', '/draw'), 409); assert.equal(await go('POST', '/draw', { stage: 1 }), 409);
+  for (const i of others) assert.equal(await go('PUT', '/result', { stage: 0, table: i, scores: [90, -40, -50] }), 200);
+  assert.equal(await go('POST', '/draw', { stage: 1 }), 200);
+  assert.deepEqual([...c.sittings[1].tables[0].seats].sort(), c.sittings[0].tables.map(t => t.seats[0]).sort());
+  assert.equal(await go('PUT', '/result', { stage: 0, table: 0, scores: null }), 409);
+  assert.equal(await go('PATCH', '', { name: '新名', cup: { start: 9, prizes: ['A'] } }), 200); assert.equal(c.cup.start, 500); assert.equal(c.cup.prizes[0], 'A');
+  assert.equal(await go('PUT', '/result', { stage: 1, table: 0, scores: [-100, 300, -200] }), 200);
+  assert.equal(c.done, true); assert.equal(c.podium[0], c.sittings[1].tables[0].seats[1]); assert.equal(c.sittings[1].ranking[0].chips, 800);
+  assert.equal((await call('GET', '/cups', { token: a })).data.cups[0].winner, c.players[c.podium[0]].name);
+  assert.ok((await call('GET', '/tournaments', { token: o })).data.tournaments.every(x => x.id !== c.id));
+  assert.equal((await call('DELETE', url, { token: a })).status, 404); assert.equal((await call('DELETE', url, { token: o })).status, 200);
+});
+
+test('a renewed sign-in is never kept in a browser cache', async () => {
+  const jwt = require('jsonwebtoken'), p = jwt.decode(zw), n = Math.floor(Date.now() / 1000);
+  const old = jwt.sign({ ...p, iat: n - 29 * 86400, exp: n + 86400 }, process.env.JWT_SECRET), get = (t, h = {}) => fetch(base + '/friends', { headers: { Authorization: `Bearer ${t}`, ...h } });
+  const r = await get(old);
+  assert.ok(r.headers.get('x-renewed-token')); assert.match(r.headers.get('cache-control'), /no-store/); assert.equal(r.headers.get('etag'), null);
+  const again = await get(r.headers.get('x-renewed-token'), { 'If-None-Match': '*' });
+  assert.equal(again.status, 200); assert.equal(again.headers.get('x-renewed-token'), null);
+});
