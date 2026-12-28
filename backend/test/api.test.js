@@ -10,7 +10,7 @@ process.env.GEMINI_API_KEY = 'fake';
 const http = require('node:http');
 const prisma = require('../db');
 const run = Date.now().toString(36);
-let base, server, ai, lastPrompt;
+let base, server, ai, lastPrompt, photo;
 
 async function call(method, path, { token, body } = {}) {
   const r = await fetch(base + path, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body && JSON.stringify(body) });
@@ -31,6 +31,7 @@ test.before(async () => {
       lastPrompt = b;
       const part = text => ({ candidates: [{ content: { parts: [{ text }] } }] });
       if (req.url.includes('stream')) { res.write(`data: ${JSON.stringify(part('Hel'))}\n\n`); res.end(`data: ${JSON.stringify(part('lo'))}\r\n\r\n`); }
+      else if (b.includes('image/jpeg')) res.end(JSON.stringify(part(JSON.stringify(photo))));
       else res.end(JSON.stringify(part('{"outcome":"self","winnerIdx":9,"fan":99,"bonuses":[{"playerIdx":0,"flowers":2}]}')));
     });
   }).listen(0);
@@ -259,4 +260,16 @@ test('admin: only admins get in, opening an account is limited and logged', asyn
   await prisma.user.update({ where: { id: id(zw) }, data: { isAdmin: false } });
   assert.equal((await call('GET', '/sessions', { token })).status, 401);
   assert.equal((await call('GET', '/admin/users', { token: zw })).status, 403);
+});
+
+test('fan from a photo: tiles are read by AI, fan is counted by code', async () => {
+  const send = (mode, image = 'aGk=') => call('POST', '/ai/fan-photo', { token: zw, body: { image, mode } });
+  photo = { tiles: ['1p', '1p', '1p', '2p', '3p', '4p', '5p', '5p', '5p', 'C', 'C', 'C', '9p', '9p', 'junk'], flowers: 3, flies: 2 };
+  const { data } = await send(4);
+  assert.deepEqual([data.complete, data.flowers, data.flies, [...data.keys].sort()], [true, 3, 0, ['dragonRed', 'mixFlush']]);
+  photo = { tiles: ['1p', '5s'], flowers: 'x' };
+  assert.deepEqual((await send(4)).data, { complete: false, keys: [], groups: [['1p', '5s']], flowers: 0, flies: 0, tileCount: 2 });
+  photo = null; assert.equal((await send(3)).data.complete, false);
+  assert.equal((await send(4, '<svg>')).status, 400);
+  assert.equal((await call('POST', '/ai/fan-photo', { body: { image: 'aGk=', mode: 4 } })).status, 401);
 });

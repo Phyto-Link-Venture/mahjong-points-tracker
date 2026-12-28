@@ -426,6 +426,7 @@ function App() {
     </>
   );
 
+  const fanAi = { ready: aiReady, token: authToken, signIn: () => setShowAuth(true) };
   const waitingBar = waiting > 0 && (
     <button className="waiting-bar" onClick={() => (authUser ? mjOutbox.drain(authUser.id, authToken) : setShowAuth(true))}>
       ☁ {waiting} {t.waitingUpload} · {authUser ? t.retry : t.waitingSignIn}
@@ -572,7 +573,7 @@ function App() {
         </div>
       )}
       {showEntry && (
-        <RoundEntry
+        <RoundEntry fanAi={fanAi}
           t={t} settings={settings} players={players}
           dealerIdx={editingIdx != null ? MJ.computeDealerIdx(rounds, settings, editingIdx) : dealerIdx}
           initial={editingIdx != null ? editingRound : voicePrefill}
@@ -599,7 +600,7 @@ function App() {
         />
       )}
       {showFanCounter && (
-        <FanHelper t={t} settings={settings} standalone={true}
+        <FanHelper t={t} settings={settings} standalone={true} ai={fanAi}
           onUse={() => setShowFanCounter(false)}
           onClose={() => setShowFanCounter(false)}
         />

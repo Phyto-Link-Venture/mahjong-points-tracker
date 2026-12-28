@@ -24,8 +24,10 @@ function CollapsibleSection({ title, children, defaultOpen = false }) {
 function Setup({ t, lang, onStart, initial, friends, onAddFriend }) {
   const [mode, setMode] = useState(initial?.mode || 4);
   const seatLabels = (m) => m === 3 ? [t.east, t.south, t.west] : [t.east, t.south, t.west, t.north];
-  const [names, setNames] = useState(initial?.names || ["", "", "", ""]);
-  const [ids, setIds] = useState(initial?.playerIds || [null, null, null, null]);   // account per seat, when picked
+  // With friends to tap, seats start empty: names left from the last match would block the taps
+  const tapToSeat = friends?.friends.length > 0;
+  const [names, setNames] = useState((!tapToSeat && initial?.names) || ["", "", "", ""]);
+  const [ids, setIds] = useState([null, null, null, null]);   // account per seat, when picked
   const [playerColors, setPlayerColors] = useState(initial?.playerColors || MJ.PLAYER_COLORS.slice(0, 4));
   const [minFan, setMinFan] = useState(initial?.minFan ?? 5);
   const [maxFan, setMaxFan] = useState(initial?.maxFan ?? 10);
@@ -56,8 +58,11 @@ function Setup({ t, lang, onStart, initial, friends, onAddFriend }) {
     const key = v => (v || '').replace(/\s+/g, '').toLowerCase();
     let i = seats.findIndex((_, s) => !ids[s] && key(names[s]) === key(p.seatName));
     if (i < 0) i = seats.findIndex((_, s) => !names[s]?.trim());
+    if (i < 0) i = seats.findIndex((_, s) => !ids[s]);   // full: take the place of a typed name
     if (i >= 0) setSeat(i, p.seatName, p.userId);
   }
+
+  const missing = tapToSeat ? seats.filter((_, i) => !names[i]?.trim()).length : 0;
 
   function start() {
     const playerNames = seats.map((s, i) => names[i]?.trim() || s);
@@ -99,11 +104,11 @@ function Setup({ t, lang, onStart, initial, friends, onAddFriend }) {
         <div className="section-title">{t.players}</div>
         {friends && (
           <div style={{ marginBottom: 16 }}>
-            <div className="pv-sub" style={{ marginBottom: 8 }}>{t.suPick}</div>
-            <div className="chips" style={{ margin: 0 }}>
+            <div style={{ marginBottom: 10, fontSize: 14, color: 'var(--cream)' }}>{t.suPick}</div>
+            <div className="chips seat-chips">
               {people.map(p => {
                 const on = seatOf(p) >= 0;
-                const full = !on && seats.every((_, i) => names[i]?.trim()) && !seats.some((_, i) => !ids[i]);
+                const full = !on && seats.every((_, i) => ids[i]);
                 return <button key={p.userId} aria-pressed={on} disabled={full} className={on ? 'active' : ''} onClick={() => togglePerson(p)}>{p.seatName}{p.me ? ` (${t.suYou})` : ''}</button>;
               })}
               <button onClick={onAddFriend}>{t.suAddFriend}</button>
@@ -218,9 +223,7 @@ function Setup({ t, lang, onStart, initial, friends, onAddFriend }) {
         </div>
       </CollapsibleSection>
 
-      <button className="btn btn-primary btn-block btn-lg" onClick={start}>
-        {t.startSession} →
-      </button>
+      <button className="btn btn-primary btn-block btn-lg" onClick={start} disabled={missing > 0}>{missing > 0 ? `${t.suMissing} ${missing}` : <>{t.startSession} →</>}</button>
     </div>
   );
 }

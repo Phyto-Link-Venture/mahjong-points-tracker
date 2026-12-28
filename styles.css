@@ -1061,3 +1061,15 @@ input:focus { border-color: var(--gold); }
 .waiting-bar { display: block; width: 100%; padding: 10px 16px; border: none; border-bottom: 1px solid var(--felt-line); background: rgba(200,168,75,0.15); color: var(--gold); font: 600 13px var(--sans); cursor: pointer; }
 
 .pv-select { width: 100%; padding: 10px 12px; margin-bottom: 10px; background: rgba(0,0,0,0.25); color: var(--cream); border: 1px solid var(--felt-line); border-radius: 10px; font: 16px var(--sans); color-scheme: dark; }
+
+.seat-chips { margin: 0; gap: 8px; }
+.seat-chips button { min-height: 44px; padding: 10px 16px; border-radius: 22px; font-size: 15px; color: var(--cream); }
+
+.flower-row { display: flex; align-items: center; gap: 12px; font-size: 14px; }
+.flower-row span { flex: 1; }
+.flower-row b { min-width: 24px; text-align: center; font: 700 20px var(--mono); }
+.flower-row button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--gold); background: transparent; color: var(--gold); font-size: 22px; line-height: 1; cursor: pointer; }
+.flower-row button:disabled { opacity: 0.35; cursor: default; }
+.photo-result { margin-top: 10px; padding: 12px; border-radius: 10px; background: rgba(0,0,0,0.22); font-size: 13px; line-height: 1.5; }
+.tile-groups { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.tile-groups span { padding: 3px 8px; border-radius: 6px; background: var(--cream); color: var(--felt-1); font-weight: 600; }

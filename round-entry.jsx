@@ -15,7 +15,7 @@ function migrateBonuses(bonuses, N) {
   });
 }
 
-function RoundEntry({ t, settings, players, dealerIdx, initial, onSave, onCancel, simpleMode }) {
+function RoundEntry({ fanAi, t, settings, players, dealerIdx, initial, onSave, onCancel, simpleMode }) {
   const N = settings.mode;
   const [outcome, setOutcome] = useStateRE(initial?.outcome || 'self');
   const [winnerIdx, setWinnerIdx] = useStateRE(initial?.winnerIdx ?? null);
@@ -389,6 +389,7 @@ function RoundEntry({ t, settings, players, dealerIdx, initial, onSave, onCancel
 
       {showFanHelper && (
         <FanHelper
+          ai={fanAi}
           t={t}
           settings={settings}
           onUse={(f) => { setFan(f); setShowFanHelper(false); }}

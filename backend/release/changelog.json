@@ -1,7 +1,30 @@
 {
-  "latest": "2.1.0",
+  "latest": "2.2.0",
   "minimumSupported": "1.0.0",
   "releases": [
+    {
+      "version": "2.2.0",
+      "date": "2026-12-28",
+      "title": "Fan calculator and quicker seating",
+      "titleZh": "番数计算器与快速入座",
+      "items": [
+        {
+          "type": "feature",
+          "text": "The fan calculator can read a winning hand from a photo. Check the result before using it.",
+          "textZh": "番数计算器可拍照识别胡牌并算番，使用前请先核对。"
+        },
+        {
+          "type": "feature",
+          "text": "The fan calculator now counts flowers.",
+          "textZh": "番数计算器现在可以算花。"
+        },
+        {
+          "type": "fix",
+          "text": "New matches start with empty seats, so tapping a friend always works. Names from the last match no longer get in the way.",
+          "textZh": "开新对局时座位是空的，点好友名字就能入座，不会再被上一场的名字挡住。"
+        }
+      ]
+    },
     {
       "version": "2.1.0",
       "date": "2026-12-28",

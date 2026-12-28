@@ -5,6 +5,7 @@ const { wrap, HttpError } = require('../lib/http');
 const { ownerStats, profileFor } = require('../lib/stats');
 const release = require('../lib/release');
 const audit = require('../lib/audit');
+const { evaluate, KINDS } = require('../lib/hand');
 
 const MODEL = process.env.GEMINI_MODEL || 'gemini-3.6-flash';
 const BASE = process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta';
@@ -66,6 +67,35 @@ Match player names even if pronunciation varies. Return ONLY valid JSON:
       return { flowers: count(b.flowers), flies: count(b.flies), openKongs: count(b.openKongs), closedKongs: count(b.closedKongs) };
     }),
   } });
+}));
+
+// Photo of a winning hand. AI only reads the tiles; lib/hand.js does the counting. Pictures are not stored.
+router.post('/fan-photo', requireAuth, wrap(async (req, res) => {
+  if (!enabled()) throw new HttpError(503, 'Photo reading is not set up on the server', 'ai_off');
+  const { image, mode } = req.body;
+  if (typeof image !== 'string' || !image || image.length > 3500000 || !/^[A-Za-z0-9+/=]+$/.test(image)) throw new HttpError(400, 'Invalid image');
+  const prompt = `The photo shows a winning Malaysian mahjong hand. List every face-up tile that belongs to the hand, one entry per physical tile, including exposed sets. Look at each tile carefully and count the pips.
+Codes: 1m-9m characters (萬), 1p-9p dots (筒), 1s-9s bamboo (索; 1s is a bird), E S W N winds (東南西北), C red dragon (中), F green dragon (發), P white dragon (blank or framed tile).
+Do not put flower, season or animal tiles in "tiles": count them in "flowers".
+${mode === 3 ? 'Joker tiles (飛 / fly) go in "flies" as a count, not in "tiles".' : 'Set "flies" to 0.'}
+If a tile is unreadable, leave it out. Return ONLY JSON: {"tiles":["1p","1p"],"flowers":0,"flies":0}`;
+  let read;
+  try {
+    const r = await gemini('generateContent', {
+      contents: [{ role: 'user', parts: [{ inline_data: { mime_type: 'image/jpeg', data: image } }, { text: prompt }] }],
+      generationConfig: { responseMimeType: 'application/json', temperature: 0 },
+    }, AbortSignal.timeout(40000));
+    if (!r.ok) throw new Error(`Gemini ${r.status}: ${(await r.text()).slice(0, 200)}`);
+    read = JSON.parse((await r.json()).candidates[0].content.parts.filter(p => !p.thought).map(p => p.text || '').join(''));
+  } catch (e) {
+    console.error('[ai] fan-photo:', e.message);
+    throw new HttpError(502, 'Could not read the photo. Please try again.', 'ai_failed');
+  }
+  const count = (v, max) => Math.min(Math.max(0, parseInt(v) || 0), max);
+  const tiles = (Array.isArray(read?.tiles) ? read.tiles : []).filter(x => KINDS.includes(x)).slice(0, 20).sort((a, b) => KINDS.indexOf(a) - KINDS.indexOf(b));
+  const flies = mode === 3 ? count(read?.flies, 4) : 0;
+  const hand = evaluate(tiles, flies);
+  res.json({ complete: !!hand, keys: hand?.keys || [], groups: hand?.groups || (tiles.length ? [tiles] : []), flowers: count(read?.flowers, 12), flies, tileCount: tiles.length + flies });
 }));
 
 const HELP = `App help: Record rounds with "+ Record round" or the microphone. Sign in to save games automatically.

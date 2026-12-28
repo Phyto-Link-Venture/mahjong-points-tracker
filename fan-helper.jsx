@@ -50,7 +50,26 @@ function getFanCategories(N, t) {
   ];
 }
 
-function FanHelper({ t, settings, onUse, onClose, standalone }) {
+// Shrinks the photo on the phone before sending it
+async function photoToJpeg(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    await new Promise((ok, fail) => { img.onload = ok; img.onerror = () => fail(new Error('image')); img.src = url; });
+    const scale = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(img.naturalWidth * scale); canvas.height = Math.round(img.naturalHeight * scale);
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', 0.85).split(',')[1];
+  } finally { URL.revokeObjectURL(url); }
+}
+
+function FanHelper({ t, settings, ai, onUse, onClose, standalone }) {
+  const [flowers, setFlowers] = useStateFH(0);
+  const [reading, setReading] = useStateFH(false);
+  const [photo, setPhoto] = useStateFH(null);   // what the AI read
+  const [photoError, setPhotoError] = useStateFH('');
+  const fileRef = React.useRef(null);
   const [selected, setSelected] = useStateFH({});
   const [manualMax, setManualMax] = useStateFH(false);
   const N = settings.mode;
@@ -58,7 +77,7 @@ function FanHelper({ t, settings, onUse, onClose, standalone }) {
 
   const { total, isLimit } = useMemoFH(() => {
     if (manualMax) return { total: settings.maxFan, isLimit: true };
-    let sum = 0;
+    let sum = flowers;
     let limit = false;
     for (const cat of categories) {
       for (const item of cat.items) {
@@ -68,8 +87,24 @@ function FanHelper({ t, settings, onUse, onClose, standalone }) {
         }
       }
     }
+    if (sum >= settings.maxFan) limit = true;
     return { total: limit ? settings.maxFan : sum, isLimit: limit };
-  }, [selected, manualMax, settings.maxFan]);
+  }, [selected, manualMax, flowers, settings.maxFan]);
+
+  async function readPhoto(e) {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    setReading(true); setPhotoError(''); setPhoto(null);
+    try {
+      const image = await photoToJpeg(file).catch(() => { throw new Error(t.fpFailed); });
+      const r = await mjApi('/ai/fan-photo', { token: ai.token, method: 'POST', body: { image, mode: N }, signal: AbortSignal.timeout(50000) });
+      setPhoto(r); setManualMax(false); setFlowers(r.flowers);
+      setSelected(Object.fromEntries(r.keys.map(k => [k, true])));
+    } catch (err) { setPhotoError(['TimeoutError', 'AbortError'].includes(err.name) ? t.fpFailed : err.message); }
+    finally { setReading(false); }
+  }
+  const tileName = c => (c === 'X' ? t.flies : /^\d/.test(c) ? c[0] + t['tile_' + c[1]] : t['tile_' + c]);
 
   function toggle(key) {
     setManualMax(false);
@@ -99,7 +134,7 @@ function FanHelper({ t, settings, onUse, onClose, standalone }) {
                 <div style={{ color: 'var(--red)', fontSize: 11, marginTop: 4 }}>{t.minFanWarn}</div>
               )}
               {!isLimit && total >= settings.minFan && total > 0 && (
-                <div style={{ color: 'var(--muted)', fontSize: 11, marginTop: 4 }}>min {settings.minFan} · max {settings.maxFan}</div>
+                <div style={{ color: 'var(--muted)', fontSize: 11, marginTop: 4 }}>{t.minFan} {settings.minFan} · {t.maxFan} {settings.maxFan}</div>
               )}
             </div>
             <button
@@ -120,6 +155,34 @@ function FanHelper({ t, settings, onUse, onClose, standalone }) {
             >
               爆
             </button>
+          </div>
+
+          {ai?.ready && (
+            <div style={{ marginBottom: 18 }}>
+              <input ref={fileRef} type="file" accept="image/*" hidden onChange={readPhoto} />
+              <button className="btn btn-secondary btn-block" disabled={reading} onClick={() => (ai.token ? fileRef.current.click() : ai.signIn())}>
+                📷 {reading ? t.fpReading : photo ? t.fpAgain : t.fpButton}
+              </button>
+              {!photo && !photoError && <p className="pv-hint" style={{ marginTop: 8 }}>{t.fpHint}</p>}
+              {photoError && <p role="alert" style={{ color: 'var(--red)', fontSize: 13, margin: '8px 0 0' }}>{photoError}</p>}
+              {photo && (
+                <div role="status" className="photo-result">
+                  <b>✦ {photo.complete ? t.fpDone : `${t.fpIncomplete} (${photo.tileCount})`}</b>
+                  <div className="tile-groups">{photo.groups.map((g, i) => <span key={i}>{g.map(tileName).join(' ')}</span>)}</div>
+                  {photo.complete && <div>{t.fpCheck}</div>}
+                </div>
+              )}
+            </div>
+          )}
+
+          <div style={{ marginBottom: 18 }}>
+            <div className="section-title">{t.flowers}</div>
+            <div className="flower-row">
+              <span>{t.fhFlowerEach}</span>
+              <button aria-label={t.fhFlowerLess} disabled={flowers === 0} onClick={() => { setManualMax(false); setFlowers(flowers - 1); }}>−</button>
+              <b aria-live="polite">{flowers}</b>
+              <button aria-label={t.fhFlowerMore} disabled={flowers >= 12} onClick={() => { setManualMax(false); setFlowers(flowers + 1); }}>+</button>
+            </div>
           </div>
 
           {categories.map(cat => (
