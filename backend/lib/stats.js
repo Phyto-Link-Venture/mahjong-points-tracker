@@ -1,6 +1,8 @@
 const MJ = require('./scoring');
 const prisma = require('../db');
 const { nameKey } = require('./names');
+const { seasonFor } = require('./seasons');
+const { placeName, placeKey } = require('./places');
 
 const isWin = r => r.outcome === 'self' || r.outcome === 'discard';
 const pct = (a, b) => (b > 0 ? +(a / b * 100).toFixed(1) : 0);
@@ -73,8 +75,8 @@ function ownerStats(sessions) {
   })).sort((a, b) => b.winRate - a.winRate || b.wins - a.wins);
 }
 
-// One person across every scorekeeper who linked them.
-async function profileFor(userId, when = {}) {
+// One person's matches across every scorekeeper who linked them, oldest first
+async function matchesOf(userId, when = {}) {
   const myLinks = await prisma.playerLink.findMany({
     where: { userId }, include: { owner: { select: { id: true, name: true } } }, orderBy: { createdAt: 'asc' },
   });
@@ -82,12 +84,27 @@ async function profileFor(userId, when = {}) {
   const [sessions, allLinks] = ownerIds.length === 0 ? [[], []] : await Promise.all([
     prisma.gameSession.findMany({
       where: { userId: { in: ownerIds }, deletedAt: null, ...when },
-      select: { id: true, userId: true, mode: true, players: true, rounds: true, settings: true, startedAt: true },
+      select: { id: true, userId: true, mode: true, players: true, rounds: true, settings: true, place: true, startedAt: true },
       orderBy: { startedAt: 'asc' },
     }),
     prisma.playerLink.findMany({ where: { ownerId: { in: ownerIds } }, include: { user: { select: { name: true } } } }),
   ]);
   const linkAt = new Map(allLinks.map(l => [`${l.ownerId}|${l.nameKey}`, l]));
+  const matches = [];
+  for (const session of sessions) {
+    const players = list(session.players);
+    const linkOf = i => linkAt.get(`${session.userId}|${nameKey(players[i])}`);
+    const seat = players.findIndex((_, i) => linkOf(i)?.userId === userId);
+    if (seat < 0 || list(session.rounds).length === 0) continue;
+    const people = players.flatMap((name, i) => (i === seat ? [] : [linkOf(i) ? `u:${linkOf(i).userId}` : `n:${nameKey(name)}`]));
+    matches.push({ session, players, linkOf, seat, people, totals: totalsOf(session) });
+  }
+  return { myLinks, matches };
+}
+
+// season: { year, calendar } adds that year's achievements. places: only for the player's own screen.
+async function profileFor(userId, when = {}, { season, places } = {}) {
+  const { myLinks, matches } = await matchesOf(userId, when);
   const ownerName = new Map(myLinks.map(l => [l.ownerId, l.owner.name]));
 
   const tally = emptyTally();
@@ -96,13 +113,9 @@ async function profileFor(userId, when = {}) {
   const gamesPerLink = new Map();
   let netCash = 0;
 
-  for (const session of sessions) {
-    const players = list(session.players);
-    const linkOf = i => linkAt.get(`${session.userId}|${nameKey(players[i])}`);
-    const seat = players.findIndex((_, i) => linkOf(i)?.userId === userId);
-    if (seat < 0 || list(session.rounds).length === 0) continue;
+  const atPlace = new Map();
 
-    const totals = totalsOf(session);
+  for (const { session, players, linkOf, seat, totals } of matches) {
     addGame(tally, session, seat, totals);
     const points = totals[seat];
     const cash = Math.round(points * (session.settings?.pointValue ?? 0.1) * 100) / 100;
@@ -121,7 +134,15 @@ async function profileFor(userId, when = {}) {
       rec.theirWins += winsAt(session, other);
     });
 
+    const place = places ? placeName(session.place) : null;
+    if (place) {
+      const key = placeKey(place);
+      if (!atPlace.has(key)) atPlace.set(key, { name: place, tally: emptyTally() });
+      addGame(atPlace.get(key).tally, session, seat, totals);
+    }
+
     games.push({
+      ...(place ? { place } : {}),
       id: session.id, startedAt: session.startedAt, mode: session.mode, recordedBy: ownerName.get(session.userId),
       rounds: list(session.rounds).length, wins: winsAt(session, seat), points, cash,
       rank: 1 + totals.filter(v => v > points).length,
@@ -141,8 +162,18 @@ async function profileFor(userId, when = {}) {
     recentForm: games.slice(0, 5).map(g => formOf(g.points)),
     trend, games: games.slice(0, 50),
     opponents: [...opponents.values()].sort((a, b) => b.games - a.games),
+    ...(places ? { places: [...atPlace.values()].map(p => { const f = finish(p.tally); return { name: p.name, games: f.gamesPlayed, winRate: f.winRate, points: f.netPoints }; }).sort((a, b) => b.games - a.games) } : {}),
+    ...(season ? { season: seasonFor(season.year, matches, season.calendar.month) } : {}),
     links: myLinks.map(l => ({ id: l.id, name: l.name, owner: l.owner.name, own: l.ownerId === userId, games: gamesPerLink.get(l.id) || 0 })),
   };
 }
 
-module.exports = { ownerStats, profileFor, totalsOf };
+// Every season this person has played, newest first
+async function seasonsFor(userId, calendar) {
+  const { matches } = await matchesOf(userId);
+  const byYear = new Map();
+  for (const m of matches) { const y = calendar.year(m.session.startedAt); if (!byYear.has(y)) byYear.set(y, []); byYear.get(y).push(m); }
+  return [...byYear].sort((a, b) => b[0] - a[0]).map(([year, own]) => { const { achievements, ...s } = seasonFor(year, own, calendar.month); return { ...s, special: achievements[0].done }; });
+}
+
+module.exports = { ownerStats, profileFor, seasonsFor, totalsOf };

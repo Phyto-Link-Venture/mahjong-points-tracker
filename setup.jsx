@@ -21,7 +21,39 @@ function CollapsibleSection({ title, children, defaultOpen = false }) {
   );
 }
 
-function Setup({ t, lang, onStart, initial, friends, onAddFriend }) {
+// Optional. The phone's position is read once, only after a tap, and rounded to about 1 km before it leaves the phone.
+function PlaceField({ t, authToken, place, setPlace }) {
+  const [saved, setSaved] = useState([]);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  React.useEffect(() => { if (authToken) mjApi('/places', { token: authToken }).then(r => setSaved(r.places)).catch(() => {}); }, [authToken]);
+  function locate() {
+    if (!navigator.geolocation) return setNote(t.plFail);
+    setBusy(true); setNote('');
+    navigator.geolocation.getCurrentPosition(({ coords }) => {
+      setBusy(false);
+      const lat = Math.round(coords.latitude * 100) / 100, lng = Math.round(coords.longitude * 100) / 100;
+      const near = saved.find(p => p.lat !== undefined && Math.abs(p.lat - lat) <= 0.015 && Math.abs(p.lng - lng) <= 0.015);
+      setPlace(p => ({ name: p.name || near?.name || '', lat, lng }));
+      setNote(near ? t.plFound.replace('{name}', near.name) : t.plName);
+    }, e => { setBusy(false); setNote(e.code === 1 ? t.plDenied : t.plFail); }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
+  }
+  return (
+    <div className="section">
+      <div className="section-title">{t.plTitle}</div>
+      {saved.length > 0 && <div className="chips">{saved.slice(0, 6).map(p => <button key={p.name} className={place.name === p.name ? 'active' : ''} aria-pressed={place.name === p.name} onClick={() => setPlace(place.name === p.name ? { name: '' } : p)}>{p.name}</button>)}</div>}
+      <div className="place-row">
+        <input type="text" maxLength={40} aria-label={t.plTitle} placeholder={t.plPlaceholder} value={place.name} onChange={e => { const name = e.target.value; setPlace(p => ({ ...p, name })); }} />
+        <button className="btn btn-secondary" disabled={busy} onClick={locate}>{busy ? '…' : t.plUse}</button>
+      </div>
+      {note && <p className="pv-hint" role="status" style={{ color: 'var(--gold)', margin: '8px 0 0' }}>{note}</p>}
+      <p className="pv-hint" style={{ margin: '8px 0 0' }}>{t.plPrivacy}</p>
+    </div>
+  );
+}
+
+function Setup({ t, lang, onStart, initial, friends, onAddFriend, authToken }) {
+  const [place, setPlace] = useState({ name: '' });
   const [mode, setMode] = useState(initial?.mode || 4);
   const seatLabels = (m) => m === 3 ? [t.east, t.south, t.west] : [t.east, t.south, t.west, t.north];
   // With friends to tap, seats start empty: names left from the last match would block the taps
@@ -68,6 +100,7 @@ function Setup({ t, lang, onStart, initial, friends, onAddFriend }) {
     const playerNames = seats.map((s, i) => names[i]?.trim() || s);
     onStart({
       mode, names: playerNames,
+      place: place.name.trim() ? { ...place, name: place.name.trim() } : null,
       playerIds: seats.map((_, i) => (known(i) ? ids[i] : null)),
       playerColors: playerColors.slice(0, mode),
       minFan: Number(minFan), maxFan: Number(maxFan),
@@ -140,6 +173,8 @@ function Setup({ t, lang, onStart, initial, friends, onAddFriend }) {
           </div>
         ))}
       </div>
+
+      <PlaceField t={t} authToken={authToken} place={place} setPlace={setPlace} />
 
       <CollapsibleSection title={t.rules}>
         <div className="field-row">

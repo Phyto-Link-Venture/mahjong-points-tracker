@@ -8,6 +8,7 @@ const STATEMENTS = [
   // Session list: WHERE userId = ? ORDER BY startedAt DESC
   `CREATE INDEX IF NOT EXISTS "GameSession_userId_startedAt_idx" ON "GameSession"("userId", "startedAt")`,
   `ALTER TABLE "GameSession" ADD COLUMN IF NOT EXISTS "deletedAt" TIMESTAMP(3)`,
+  `ALTER TABLE "GameSession" ADD COLUMN IF NOT EXISTS "place" JSONB`,
 
   `CREATE TABLE IF NOT EXISTS "PlayerLink" (
     "id" TEXT PRIMARY KEY,

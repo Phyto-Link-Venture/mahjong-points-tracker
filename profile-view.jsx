@@ -75,6 +75,88 @@ function Badges({ t, p }) {
   );
 }
 
+// Year of the ... The animal and element repeat every 60 years, so each season up to 2050 has its own name.
+const ANIMAL_ICON = ['🐭', '🐮', '🐯', '🐰', '🐲', '🐍', '🐴', '🐑', '🐵', '🐔', '🐶', '🐷'];
+const animalAt = year => (year - 4) % 12;
+function seasonName(t, year) {
+  const stem = '甲乙丙丁戊己庚辛壬癸'[(year - 4) % 10], branch = '子丑寅卯辰巳午未申酉戌亥'[animalAt(year)];
+  return t.seName.replace('{gz}', stem + branch).replace('{element}', t.seElements.split(' ')[Math.floor((year - 4) % 10 / 2)]).replace('{animal}', t.seAnimals.split(' ')[animalAt(year)]);
+}
+const ACH_ICON = { games: '🀄', first: '🏆', streak: '🔥', wins: '💯', self: '✋', limit: '💥', bank: '🧭', run: '⚡', clean: '🛡️', comeback: '🎢', flowers: '🌸', kongs: '🎋', months: '📅', friends: '👥', big: '💰', up: '📈', long: '🌙', fan: '🎯', ron: '🎣', net: '💎', rounds: '🎲' };
+const levelName = (t, level) => t.seLevels.split(' ')[level];
+
+function SeasonCard({ t, s }) {
+  const days = Math.ceil((new Date(s.year + 1, 0, 1) - Date.now()) / 864e5), current = s.year === new Date().getFullYear();
+  return (
+    <div className="season">
+      <div className="season-top">
+        <span aria-hidden="true">{ANIMAL_ICON[animalAt(s.year)]}</span>
+        <div style={{ flex: 1, minWidth: 0 }}><b>{s.year} · {seasonName(t, s.year)}</b><div className="pv-sub">{current ? t.seLeft.replace('{n}', days) : t.seOver}</div></div>
+        <div style={{ textAlign: 'right' }}><b>{levelName(t, s.level)}</b><div className="pv-sub">{s.xp} XP</div></div>
+      </div>
+      <div className="season-bar" role="progressbar" aria-valuenow={s.xp} aria-valuemin={s.from} aria-valuemax={s.next ?? s.xp}><i style={{ width: `${s.next ? (s.xp - s.from) / (s.next - s.from) * 100 : 100}%` }} /></div>
+      <div className="season-note"><span>{s.next ? t.seNext.replace('{level}', levelName(t, s.level + 1)).replace('{n}', s.next - s.xp) : t.seTop}</span><span>{t.baTitle} {s.done}/{s.total}</span></div>
+      <p className="pv-hint" style={{ margin: '8px 0 0' }}>{t.seXp}</p>
+    </div>
+  );
+}
+function Achievements({ t, s }) {
+  return (
+    <div className="pv-card">
+      <div className="section-title">{t.seAch.replace('{y}', s.year)}</div>
+      <div className="ach-list">
+        {s.achievements.map(a => (
+          <div key={a.special ? 'special' : a.key} className={'ach' + (a.special ? ' special' : '') + (a.done ? ' done' : '')}>
+            <span aria-hidden="true">{a.special ? ANIMAL_ICON[animalAt(s.year)] : ACH_ICON[a.key]}</span>
+            <b>{a.special ? t.seSpecials.split('|')[animalAt(s.year)] : t['ac_' + a.key].split('|')[0]}</b>
+            <small>{t['ac_' + a.key].split('|')[1].replace('{n}', a.goal)}{a.special ? ` · ${t.seOnly.replace('{y}', s.year)}` : ''}</small>
+            <em>{a.done ? t.baDone : `${a.value}/${a.goal}`}</em>
+            <i style={{ width: `${Math.min(100, a.value / a.goal * 100)}%` }} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+function TrophyShelf({ t, authToken, tz }) {
+  const [seasons, setSeasons] = useStatePV([]);
+  useEffectPV(() => { mjApi('/profile/seasons?tz=' + tz, { token: authToken }).then(r => setSeasons(r.seasons)).catch(() => {}); }, [authToken]);
+  const past = seasons.filter(s => s.year < new Date().getFullYear());
+  if (!past.length) return null;
+  return (
+    <div className="pv-card">
+      <div className="section-title">{t.seShelf}</div>
+      <div className="shelf">{past.map(s => <div key={s.year}><span aria-hidden="true">{ANIMAL_ICON[animalAt(s.year)]}</span><b>{s.year}</b>{levelName(t, s.level)}<br />{t.baTitle} {s.done}/{s.total}<br />{signed(s.points)}</div>)}</div>
+    </div>
+  );
+}
+function PlaceStats({ t, authToken, places, onCleared }) {
+  const [ask, setAsk] = useStatePV(false);
+  const [error, setError] = useStatePV('');
+  const enough = places.filter(p => p.games >= 3);
+  const best = Math.max(...enough.map(p => p.winRate)), top = enough.filter(p => p.winRate === best);
+  const lucky = enough.length > 1 && top.length === 1 ? top[0] : null;
+  async function clear() {
+    setAsk(false);
+    try { await mjApi('/places', { token: authToken, method: 'DELETE' }); onCleared(); } catch (e) { setError(e.message); }
+  }
+  return (
+    <div className="pv-card">
+      <div className="section-title">{t.plStats}</div>
+      {places.slice(0, 8).map(p => (
+        <div key={p.name} className="pv-line">
+          <span className="pv-name">{p.name}{p === lucky ? ` · ${t.plLucky}` : ''}</span>
+          <span className="pv-sub">{p.games} {t.statsGamesSuffix} · {t.statsWinRate} {p.winRate}%</span>
+          <span style={{ fontFamily: 'var(--mono)', color: signColor(p.points) }}>{signed(p.points)}</span>
+        </div>
+      ))}
+      <button className="pv-link" style={{ paddingLeft: 0 }} onClick={() => setAsk(true)}>{t.plClear}</button>
+      {error && <p role="alert" style={{ color: 'var(--red)', fontSize: 13 }}>{error}</p>}
+      {ask && <ConfirmBox t={t} msg={t.plClearAsk} yes={t.plClear} danger onYes={clear} onClose={() => setAsk(false)} />}
+    </div>
+  );
+}
+
 const TITLE_ICON = { champion: '👑', winRate: '🎯', selfDraw: '✋', limit: '💥', streak: '🔥', defence: '🛡️', dealIn: '🧨', regular: '🀄' };
 function RankingTab({ t, authToken, range, season }) {
   const [data, setData] = useStatePV(null);
@@ -96,8 +178,8 @@ function RankingTab({ t, authToken, range, season }) {
         <div key={p.name} className={'pv-row rank-row' + (place(p) === 1 ? ' first' : '')}>
           <span className="rank-medal">{['🥇', '🥈', '🥉'][place(p) - 1] || place(p)}</span>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div className="pv-name">{p.name}{p.me ? ` (${t.suYou})` : ''}</div>
-            <div className="pv-sub">{p.gamesPlayed} {t.statsGamesSuffix} · {t.statsWinRate} {p.winRate}% · {t.meDealIn} {p.dealInRate}%</div>
+            <div className="pv-name">{p.name}{p.me ? ` (${t.suYou})` : ''}{p.level !== undefined ? ` · ${levelName(t, p.level)}` : ''}</div>
+            <div className="pv-sub">{p.gamesPlayed} {t.statsGamesSuffix} · {t.statsWinRate} {p.winRate}% · {t.meDealIn} {p.dealInRate}%{p.total ? ` · ${t.baTitle} ${p.done}/${p.total}` : ''}</div>
           </div>
           <b style={{ fontFamily: 'var(--mono)', fontSize: 18, color: sort === 'netPoints' ? signColor(p.netPoints) : 'var(--gold)' }}>{show(p)}</b>
         </div>
@@ -108,7 +190,7 @@ function RankingTab({ t, authToken, range, season }) {
         {data.titles.map(x => (
           <div key={x.key} className={'title-card' + (x.key === 'champion' ? ' first' : '')}>
             <span aria-hidden="true">{TITLE_ICON[x.key]}</span>
-            <b>{t['ti_' + x.key]}</b>
+            <b>{x.key === 'champion' && season !== 'all' ? `${t.seAnimals.split(' ')[animalAt(season)]}${t.seYearOf}${t.ti_champion}` : t['ti_' + x.key]}</b>
             <em>{x.names.join('、')}</em>
             <small>{t['tid_' + x.key]} {x.key === 'champion' ? '+' : ''}{x.value}{unit(x.key)}</small>
           </div>
@@ -119,7 +201,7 @@ function RankingTab({ t, authToken, range, season }) {
   );
 }
 
-function ProfileTab({ t, authToken, range, season }) {
+function ProfileTab({ t, authToken, range, season, tz }) {
   const [profile, setProfile] = useStatePV(null);
   const [names, setNames] = useStatePV([]);
   const [error, setError] = useStatePV('');
@@ -168,6 +250,7 @@ function ProfileTab({ t, authToken, range, season }) {
   ];
   return (
     <div>
+      {p.season && <SeasonCard t={t} s={p.season} />}
       <div className="pv-card pv-hero">
         <div>
           <div className="pv-sub">{p.name}</div>
@@ -185,8 +268,11 @@ function ProfileTab({ t, authToken, range, season }) {
         {cells.map(([label, value]) => <div key={label} className="pv-cell"><b>{value}</b><span>{label}</span></div>)}
       </div>
 
-      <Badges t={t} p={p} />
+      {p.season ? <Achievements t={t} s={p.season} /> : <Badges t={t} p={p} />}
+      <TrophyShelf t={t} authToken={authToken} tz={tz} />
       <TrendLine points={p.trend} label={t.meTrend} />
+
+      {p.places?.length > 0 && <PlaceStats t={t} authToken={authToken} places={p.places} onCleared={load} />}
 
       {p.opponents.length > 0 && (
         <div className="pv-card">
@@ -208,7 +294,7 @@ function ProfileTab({ t, authToken, range, season }) {
             <div style={{ fontSize: 13 }}>{g.players.map((x, i) => (
               <span key={i} style={{ marginRight: 10, whiteSpace: 'nowrap', fontWeight: x.me ? 700 : 400, color: x.me ? 'var(--cream)' : 'var(--muted)' }}>{x.name} {signed(x.points)}</span>
             ))}</div>
-            <div className="pv-sub">{new Date(g.startedAt).toLocaleDateString(mjLocale())} · {g.rounds} {t.historyRounds} · {t.meLinkedBy} {g.recordedBy}</div>
+            <div className="pv-sub">{new Date(g.startedAt).toLocaleDateString(mjLocale())} · {g.rounds} {t.historyRounds} · {t.meLinkedBy} {g.recordedBy}{g.place ? ` · ${g.place}` : ''}</div>
           </div>
           <div style={{ fontFamily: 'var(--mono)', fontWeight: 700, color: signColor(g.points) }}>#{g.rank}</div>
         </div>

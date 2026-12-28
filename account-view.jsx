@@ -1,6 +1,47 @@
 // Account area: activity log, API keys, what's new. Plus version prompts and the assistant.
 const { useState: useStateAC, useEffect: useEffectAC, useRef: useRefAC } = React;
 
+// Colours live in styles.css. "bar" is the phone's status bar colour. The choice is kept on this phone.
+const MJ_THEMES = [
+  { id: 'jade', mark: '發', bar: '#1e3028' },
+  { id: 'porcelain', mark: '青', bar: '#0d1838' },
+  { id: 'lacquer', mark: '中', bar: '#350c0e' },
+  { id: 'ink', mark: '墨', bar: '#070a09' },
+  { id: 'paper', mark: '萬', bar: '#f3ece0' },
+  { id: 'neon', mark: '夜', bar: '#0b0716' },
+  { id: 'sakura', mark: '樱', bar: '#fdeef2' },
+  { id: 'nyonya', mark: '娘', bar: '#d9efe9' },
+  { id: 'panda', mark: '熊', bar: '#ffffff' },
+  { id: 'rosewood', mark: '檀', bar: '#1c0f1a' },
+];
+const currentTheme = () => (MJ_THEMES.find(x => x.id === document.documentElement.dataset.theme) || MJ_THEMES[0]).id;
+function applyTheme(id) {
+  document.documentElement.dataset.theme = id;
+  document.querySelector('meta[name=theme-color]').content = MJ_THEMES.find(x => x.id === id).bar;
+  window.dispatchEvent(new Event('mj-theme'));
+}
+applyTheme(currentTheme());
+
+function ThemePicker({ t }) {
+  const [theme, setTheme] = useStateAC(currentTheme);
+  useEffectAC(() => {
+    const sync = () => setTheme(currentTheme());
+    window.addEventListener('mj-theme', sync);
+    return () => window.removeEventListener('mj-theme', sync);
+  }, []);
+  function pick(id) { applyTheme(id); try { localStorage.setItem('mahjong-theme', id); } catch {} }
+  return (
+    <div className="theme-row" role="radiogroup" aria-label={t.thTitle}>
+      {MJ_THEMES.map(x => (
+        <button key={x.id} type="button" role="radio" aria-checked={theme === x.id} onClick={() => pick(x.id)}>
+          <span className="theme-swatch" data-theme={x.id} aria-hidden="true">{x.mark}</span>{t['th_' + x.id]}
+        </button>
+      ))}
+    </div>
+  );
+}
+window.ThemePicker = ThemePicker;
+
 function AccountView({ t, authToken, initialTab, onClose }) {
   const [tab, setTab] = useStateAC(initialTab || 'news');
   const tabs = [...(authToken ? [['activity', t.acActivity], ['keys', t.acKeys]] : []), ['news', t.acNews]];

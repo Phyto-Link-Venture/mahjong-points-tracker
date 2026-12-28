@@ -151,6 +151,8 @@ function AuthModal({ t, isAdmin, onLogin, onLogout, authUser, notice, unseenNews
               )}
             </div>
           )}
+          <div className="section-title" style={{ margin: '24px 0 10px' }}>{t.thTitle}</div>
+          <ThemePicker t={t} />
           <div style={{ display: 'flex', justifyContent: 'center', gap: 20, marginTop: 18 }}>
             <button className="pv-link" onClick={() => { onClose(); onOpen('news'); }}>{t.acNews}{unseenNews && <span className="dot" />}</button>
             <button className="pv-link" onClick={() => { onClose(); onOpen('feedback'); }}>{t.feedbackBtn}</button>

@@ -312,8 +312,9 @@ function App() {
       pointValue: cfg.pointValue || 0.10,
       startedAt: Date.now(),
     };
+    const place = cfg.place || undefined;   // only with this match, never remembered for the next one
     try { localStorage.setItem(LAST_SETTINGS_KEY, JSON.stringify({ ...newSettings, names: cfg.names })); } catch {}
-    setSettings(newSettings);
+    setSettings({ ...newSettings, place });
     setPlayers(cfg.names);
     setRounds([]);
     setBackendSessionId(mjNewId());
@@ -457,7 +458,7 @@ function App() {
         </div>
         {waitingBar}
         <div className="content">
-          <Setup key={friends ? 'signed-in' : 'guest'} friends={friends} onAddFriend={() => openStats('friends')} t={t} lang={lang} onStart={startSession} initial={(() => { try { const s = localStorage.getItem(LAST_SETTINGS_KEY); return s ? JSON.parse(s) : null; } catch { return null; } })()} />
+          <Setup key={friends ? 'signed-in' : 'guest'} friends={friends} onAddFriend={() => openStats('friends')} t={t} lang={lang} authToken={authToken} onStart={startSession} initial={(() => { try { const s = localStorage.getItem(LAST_SETTINGS_KEY); return s ? JSON.parse(s) : null; } catch { return null; } })()} />
           <div style={{ textAlign: 'center', paddingBottom: 8 }}>
             <button onClick={() => setShowJoin(true)}
               style={{ background: 'transparent', border: '1px solid var(--felt-line)', color: 'var(--muted)', borderRadius: 20, padding: '8px 20px', fontSize: 13, cursor: 'pointer' }}>
@@ -497,6 +498,7 @@ function App() {
           onShowExport={() => setShowExport(true)}
           onNewSession={newSession}
           lang={lang}
+          onPickSeat={i => { setEditingIdx(null); setVoicePrefill({ outcome: 'self', winnerIdx: i }); setShowEntry(true); }}
         />
 
         {/* Action row: notes + settle + share + finish */}
@@ -512,12 +514,12 @@ function App() {
             </button>
             {authUser && backendSessionId && (
               <button onClick={() => setShowShare(true)}
-                style={{ fontSize: 11, padding: '4px 12px', borderRadius: 20, background: sessionShared ? 'rgba(200,168,75,0.15)' : 'transparent', border: '1px solid ' + (sessionShared ? 'var(--gold)' : 'var(--felt-line)'), color: sessionShared ? 'var(--gold)' : 'var(--muted)', cursor: 'pointer' }}>
+                style={{ fontSize: 11, padding: '4px 12px', borderRadius: 20, background: sessionShared ? 'rgb(var(--tint) / 0.15)' : 'transparent', border: '1px solid ' + (sessionShared ? 'var(--gold)' : 'var(--felt-line)'), color: sessionShared ? 'var(--gold)' : 'var(--muted)', cursor: 'pointer' }}>
                 🔗 {sessionShared ? t.shareDisable : t.shareEnable}
               </button>
             )}
             <button onClick={() => setShowSummary(true)}
-              style={{ fontSize: 11, padding: '4px 12px', borderRadius: 20, background: 'rgba(200,168,75,0.12)', border: '1px solid rgba(200,168,75,0.4)', color: 'var(--gold)', cursor: 'pointer', fontWeight: 600 }}>
+              style={{ fontSize: 11, padding: '4px 12px', borderRadius: 20, background: 'rgb(var(--tint) / 0.12)', border: '1px solid rgb(var(--tint) / 0.4)', color: 'var(--gold)', cursor: 'pointer', fontWeight: 600 }}>
               🏆 {t.summaryBtn}
             </button>
           </div>
@@ -736,7 +738,7 @@ function JoinSheet({ t, onJoin, onClose }) {
                 style={{
                   width: 44, height: 56, textAlign: 'center', fontSize: 22, fontWeight: 700,
                   textTransform: 'uppercase', letterSpacing: 0, padding: 0,
-                  background: c ? 'rgba(200,168,75,0.15)' : 'var(--felt-3)',
+                  background: c ? 'rgb(var(--tint) / 0.15)' : 'var(--felt-3)',
                   border: '2px solid ' + (error ? 'var(--red)' : c ? 'var(--gold)' : 'var(--felt-line)'),
                   borderRadius: 10, color: 'var(--cream)', outline: 'none',
                   transition: 'border-color 0.15s, background 0.15s',
@@ -813,7 +815,7 @@ function ShareSheet({ t, backendSessionId, authToken, shared, watchCode, onToggl
               <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 12 }}>{t.watchCodeHint}</div>
 
               {/* Big code display */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20, background: 'rgba(200,168,75,0.08)', border: '1px solid rgba(200,168,75,0.3)', borderRadius: 14, padding: '16px 18px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20, background: 'rgb(var(--tint) / 0.08)', border: '1px solid rgb(var(--tint) / 0.3)', borderRadius: 14, padding: '16px 18px' }}>
                 <div style={{ flex: 1 }}>
                   <div style={{ fontFamily: 'var(--mono)', fontSize: 34, fontWeight: 700, color: 'var(--gold)', letterSpacing: '0.18em' }}>
                     {formattedCode}
@@ -837,7 +839,7 @@ function ShareSheet({ t, backendSessionId, authToken, shared, watchCode, onToggl
               {/* URL fallback */}
               <div className="section-title" style={{ fontSize: 11 }}>{t.shareLink}</div>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                <div style={{ flex: 1, background: 'rgba(0,0,0,0.3)', border: '1px solid var(--felt-line)', borderRadius: 8, padding: '8px 12px', fontSize: 10, color: 'var(--muted)', wordBreak: 'break-all', fontFamily: 'var(--mono)' }}>
+                <div style={{ flex: 1, background: 'rgb(var(--well) / 0.3)', border: '1px solid var(--felt-line)', borderRadius: 8, padding: '8px 12px', fontSize: 10, color: 'var(--muted)', wordBreak: 'break-all', fontFamily: 'var(--mono)' }}>
                   {watchUrl}
                 </div>
                 <button className="btn btn-secondary" onClick={copyLink} style={{ flexShrink: 0, padding: '8px 12px', fontSize: 12 }}>📋</button>
@@ -944,11 +946,10 @@ function WatchView({ t, sessionId, lang, setLang, onBack }) {
     </div>
   );
 
-  const { mode, players, rounds, settings } = session;
+  const { mode, players, rounds } = session;
+  const settings = { ...session.settings, mode };
   const N = mode;
   const totals = MJ.computeTotals(rounds, settings);
-  const dealerIdx = MJ.computeDealerIdx(rounds, settings, rounds.length);
-  const seatLabels = players.map((_, i) => [t.east, t.south, t.west, t.north][MJ.seatWind(i, dealerIdx, N)]);
 
   return (
     <div className="app">
@@ -970,34 +971,9 @@ function WatchView({ t, sessionId, lang, setLang, onBack }) {
         </div>
       </div>
       <div className="content">
-        <div className="round-counter">
-          <div>
-            <div style={{ fontSize: 11, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>{t.round}</div>
-            <div className="num">#{rounds.length + 1}</div>
-          </div>
-          <div style={{ textAlign: 'right' }}>
-            <div style={{ fontSize: 11, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>{t.dealer}</div>
-            <div style={{ color: 'var(--gold)', fontFamily: 'var(--serif)', fontSize: 18 }}>
-              {players[dealerIdx]}
-            </div>
-          </div>
-        </div>
-        <div className={"scoreboard n" + N}>
-          {players.map((p, i) => {
-            const v = totals[i];
-            return (
-              <div key={i} className={"player-tile " + (i === dealerIdx ? 'dealer' : '')}>
-                <div className="pcolor-bar" style={{ background: (settings.playerColors || MJ.PLAYER_COLORS)[i] }} />
-                {i === dealerIdx && <span className="pdealer-pin">{t.dealer}</span>}
-                <div className="seat">{seatLabels[i]}</div>
-                <div className="pname">{p}</div>
-                <div className={"ptotal " + (v > 0 ? 'pos' : v < 0 ? 'neg' : '')}>{v > 0 ? '+' : ''}{v}</div>
-              </div>
-            );
-          })}
-        </div>
+        <ScoreArea t={t} settings={settings} players={players} rounds={rounds} />
         {settings.sessionNotes && (
-          <div style={{ fontSize: 12, color: 'var(--muted)', fontStyle: 'italic', margin: '0 0 12px', padding: '8px 12px', background: 'rgba(0,0,0,0.15)', borderRadius: 8, borderLeft: '2px solid var(--felt-line)' }}>
+          <div style={{ fontSize: 12, color: 'var(--muted)', fontStyle: 'italic', margin: '0 0 12px', padding: '8px 12px', background: 'rgb(var(--well) / 0.15)', borderRadius: 8, borderLeft: '2px solid var(--felt-line)' }}>
             {settings.sessionNotes}
           </div>
         )}
@@ -1062,8 +1038,8 @@ function AndroidInstallBanner({ t, prompt, onDismiss }) {
   return (
     <div style={{
       position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 9999,
-      background: 'linear-gradient(180deg,#243d2e 0%,#172b20 100%)',
-      borderTop: '1px solid rgba(200,168,75,0.4)',
+      background: 'linear-gradient(180deg,var(--felt-2),var(--felt-1))',
+      borderTop: '1px solid rgb(var(--tint) / 0.4)',
       padding: '14px 16px calc(16px + env(safe-area-inset-bottom))',
       display: 'flex', alignItems: 'center', gap: 12,
     }}>
@@ -1109,8 +1085,8 @@ function IOSInstallBanner({ t }) {
   return (
     <div style={{
       position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 9999,
-      background: 'linear-gradient(180deg,#243d2e 0%,#172b20 100%)',
-      borderTop: '1px solid rgba(200,168,75,0.4)',
+      background: 'linear-gradient(180deg,var(--felt-2),var(--felt-1))',
+      borderTop: '1px solid rgb(var(--tint) / 0.4)',
       padding: '14px 16px 32px',
       display: 'flex', alignItems: 'flex-start', gap: 12,
     }}>
@@ -1123,11 +1099,11 @@ function IOSInstallBanner({ t }) {
         <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
           <span style={{ fontSize: 11, color: 'var(--muted)' }}>Safari</span>
           <span style={{ fontSize: 18, color: 'var(--cream-dim)' }}>→</span>
-          <span style={{ background: 'rgba(0,122,255,0.2)', border: '1px solid rgba(0,122,255,0.5)', borderRadius: 6, padding: '2px 8px', fontSize: 11, color: '#4da8ff', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+          <span style={{ background: 'rgba(0,122,255,0.2)', border: '1px solid rgba(0,122,255,0.5)', borderRadius: 6, padding: '2px 8px', fontSize: 11, color: 'var(--cream)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
             <span style={{ fontSize: 14 }}>⬆</span> Share
           </span>
           <span style={{ fontSize: 18, color: 'var(--cream-dim)' }}>→</span>
-          <span style={{ background: 'rgba(200,168,75,0.15)', border: '1px solid rgba(200,168,75,0.35)', borderRadius: 6, padding: '2px 8px', fontSize: 11, color: 'var(--gold)' }}>
+          <span style={{ background: 'rgb(var(--tint) / 0.15)', border: '1px solid rgb(var(--tint) / 0.35)', borderRadius: 6, padding: '2px 8px', fontSize: 11, color: 'var(--gold)' }}>
             Add to Home Screen
           </span>
         </div>
@@ -1147,7 +1123,7 @@ function OnboardingModal({ t, onDone }) {
   ];
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 9998, background: 'rgba(0,0,0,0.8)', display: 'flex', alignItems: 'flex-end' }}>
-      <div style={{ width: '100%', background: 'linear-gradient(180deg,#243d2e 0%,#172b20 100%)', borderRadius: '20px 20px 0 0', padding: '28px 20px 40px', borderTop: '1px solid rgba(200,168,75,0.35)' }}>
+      <div style={{ width: '100%', background: 'linear-gradient(180deg,var(--felt-2),var(--felt-1))', borderRadius: '20px 20px 0 0', padding: '28px 20px 40px', borderTop: '1px solid rgb(var(--tint) / 0.35)' }}>
         <div style={{ textAlign: 'center', marginBottom: 24 }}>
           <div style={{ fontSize: 36, fontFamily: 'var(--serif)', color: 'var(--gold)', marginBottom: 10 }}>麻</div>
           <h2 style={{ margin: 0, color: 'var(--cream)', fontSize: 19, fontFamily: 'var(--serif)' }}>{t.onboardTitle}</h2>
@@ -1155,7 +1131,7 @@ function OnboardingModal({ t, onDone }) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginBottom: 28 }}>
           {steps.map((s, i) => (
             <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-              <div style={{ width: 36, height: 36, borderRadius: '50%', background: 'rgba(200,168,75,0.12)', border: '1px solid rgba(200,168,75,0.3)', color: 'var(--gold)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, flexShrink: 0 }}>{s.icon}</div>
+              <div style={{ width: 36, height: 36, borderRadius: '50%', background: 'rgb(var(--tint) / 0.12)', border: '1px solid rgb(var(--tint) / 0.3)', color: 'var(--gold)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, flexShrink: 0 }}>{s.icon}</div>
               <div style={{ fontSize: 13, color: 'var(--cream-dim)', lineHeight: 1.55 }}>{s.text}</div>
             </div>
           ))}
@@ -1208,7 +1184,7 @@ function FeedbackSheet({ t, authToken, onClose }) {
           <>
             <div className="sheet-body" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               {!authToken && (
-                <div style={{ fontSize: 12, color: 'var(--muted)', padding: '8px 12px', background: 'rgba(0,0,0,0.2)', borderRadius: 8, borderLeft: '2px solid var(--felt-line)' }}>
+                <div style={{ fontSize: 12, color: 'var(--muted)', padding: '8px 12px', background: 'rgb(var(--well) / 0.2)', borderRadius: 8, borderLeft: '2px solid var(--felt-line)' }}>
                   {t.syncLoginPrompt}
                 </div>
               )}

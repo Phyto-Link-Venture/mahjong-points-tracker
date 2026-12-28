@@ -1,7 +1,40 @@
 {
-  "latest": "2.4.0",
+  "latest": "2.5.0",
   "minimumSupported": "1.0.0",
   "releases": [
+    {
+      "version": "2.5.0",
+      "date": "2026-12-28",
+      "title": "Seasons, scenes and themes",
+      "titleZh": "赛季、场景与主题",
+      "items": [
+        {
+          "type": "feature",
+          "text": "Eleven new score screens: dragon boats, lion dance, lanterns, mountains, opera masks, red packets and more. Tap \"Change look\" above the scores.",
+          "textZh": "新增 11 款计分画面：龙舟、醒狮、花灯、山水、脸谱、红包等。点分数上方的“换样式”即可切换。"
+        },
+        {
+          "type": "feature",
+          "text": "Ten colour themes to choose from.",
+          "textZh": "共有十款配色可选。"
+        },
+        {
+          "type": "feature",
+          "text": "Every year is a new season with its own zodiac name, achievements and level. Past seasons stay on your shelf.",
+          "textZh": "每年都是新赛季：专属生肖名称、全新成就和段位，历届赛季也会保留。"
+        },
+        {
+          "type": "feature",
+          "text": "Tap the winner on the score screen to record a round faster.",
+          "textZh": "在计分画面点赢家，记分更快。"
+        },
+        {
+          "type": "feature",
+          "text": "Optional: note where you play and see your win rate per place. Nothing is saved unless you fill it in.",
+          "textZh": "可选填打牌地点，查看各地胜率；不填就不会保存。"
+        }
+      ]
+    },
     {
       "version": "2.4.0",
       "date": "2026-12-28",

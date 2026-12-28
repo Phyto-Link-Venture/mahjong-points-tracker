@@ -55,7 +55,7 @@ function ScoreChart({ players, rounds, settings, playerColors }) {
       <svg width="100%" viewBox={`0 0 ${W} ${H}`} style={{ display: 'block', overflow: 'visible' }}>
         {/* Zero line */}
         <line x1={PAD_L} y1={zeroY} x2={PAD_L + plotW} y2={zeroY}
-          stroke="rgba(255,255,255,0.15)" strokeWidth={1} strokeDasharray="4 3" />
+          stroke="rgb(var(--lift) / 0.15)" strokeWidth={1} strokeDasharray="4 3" />
 
         {/* Y axis ticks */}
         {ticks.map((v, i) => {
@@ -82,7 +82,7 @@ function ScoreChart({ players, rounds, settings, playerColors }) {
               {/* End dot */}
               <circle cx={lastX} cy={lastY} r={3} fill={colors[pi]} />
               {/* Name + value label */}
-              <text x={lastX + 5} y={labelY[pi] + 3.5} fontSize={10} fill={colors[pi]}
+              <text x={lastX + 5} y={labelY[pi] + 3.5} fontSize={10} fill={colors[pi]} style={{ fill: `color-mix(in srgb, ${colors[pi]} var(--name-mix), black)` }}
                 fontFamily="monospace" fontWeight="700">
                 {short(players[pi])}
               </text>

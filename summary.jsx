@@ -41,7 +41,7 @@ function SummarySheet({ t, settings, players, rounds, onRematch, onClose }) {
               const cash = Math.round(p.v * pointValue * 100) / 100;
               return (
                 <div key={p.i} style={{
-                  flex: 1, background: 'rgba(0,0,0,0.22)', borderRadius: 12,
+                  flex: 1, background: 'rgb(var(--well) / 0.22)', borderRadius: 12,
                   padding: '12px 8px', textAlign: 'center',
                   border: `1px solid ${rank === 0 ? p.color : 'var(--felt-line)'}`,
                   boxShadow: rank === 0 ? `0 0 16px ${p.color}30` : 'none',
@@ -61,11 +61,11 @@ function SummarySheet({ t, settings, players, rounds, onRematch, onClose }) {
                     {cash > 0 ? '+' : ''}{currency}{Math.abs(cash).toFixed(2)}
                   </div>
                   <div style={{ marginTop: 8, display: 'flex', gap: 4, justifyContent: 'center' }}>
-                    <span style={{ fontSize: 9, background: 'rgba(255,255,255,0.06)', borderRadius: 6, padding: '2px 5px', color: 'var(--muted)' }}>
+                    <span style={{ fontSize: 9, background: 'rgb(var(--lift) / 0.06)', borderRadius: 6, padding: '2px 5px', color: 'var(--muted)' }}>
                       {stats.wins}W
                     </span>
                     {stats.maxFan > 0 && (
-                      <span style={{ fontSize: 9, background: 'rgba(200,168,75,0.1)', borderRadius: 6, padding: '2px 5px', color: 'var(--gold)' }}>
+                      <span style={{ fontSize: 9, background: 'rgb(var(--tint) / 0.1)', borderRadius: 6, padding: '2px 5px', color: 'var(--gold)' }}>
                         {t.summaryBest} {stats.maxFan}{t.fanShort}
                       </span>
                     )}
@@ -82,7 +82,7 @@ function SummarySheet({ t, settings, players, rounds, onRematch, onClose }) {
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {txns.map((tx, idx) => (
                   <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: 10,
-                    background: 'rgba(0,0,0,0.22)', borderRadius: 10, padding: '10px 14px' }}>
+                    background: 'rgb(var(--well) / 0.22)', borderRadius: 10, padding: '10px 14px' }}>
                     <div style={{ width: 10, height: 10, borderRadius: '50%', background: colors[tx.from], flexShrink: 0 }} />
                     <span style={{ fontWeight: 600, color: 'var(--red)', fontSize: 13 }}>{players[tx.from]}</span>
                     <span style={{ color: 'var(--muted)', fontSize: 12 }}>{t.settlementPays}</span>

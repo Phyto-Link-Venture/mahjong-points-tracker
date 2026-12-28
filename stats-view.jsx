@@ -7,8 +7,9 @@ function StatsView({ t, authToken, viewing, initialTab, notice, friends, reloadF
   const [season, setSeason] = useStateSV(thisYear);   // a year, or 'all'
   const [firstYear, setFirstYear] = useStateSV(thisYear);
   useEffectSV(() => { mjApi('/profile/first', { token: authToken }).then(r => { if (r.firstGameAt) setFirstYear(Math.min(thisYear, new Date(r.firstGameAt).getFullYear())); }).catch(() => {}); }, []);
-  const years = Array.from({ length: Math.min(thisYear - firstYear + 1, 10) }, (_, i) => thisYear - i);
-  const range = season === 'all' ? '' : `from=${new Date(season, 0, 1).toISOString()}&to=${new Date(season + 1, 0, 1).toISOString()}`;
+  const years = Array.from({ length: Math.min(thisYear - firstYear + 1, 30) }, (_, i) => thisYear - i);
+  const tz = encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kuala_Lumpur');
+  const range = season === 'all' ? '' : `season=${season}&tz=${tz}&from=${new Date(season, 0, 1).toISOString()}&to=${new Date(season + 1, 0, 1).toISOString()}`;
   const tabs = [['me', t.tabMe], ['ranks', t.tabRanks], ['stats', t.tabStats], ['history', t.tabHistory], ['players', t.tabPlayers], ...(viewing ? [] : [['friends', t.tabFriends]])];
   return (
     <div className="sheet-backdrop" style={{ zIndex: 400 }} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
@@ -28,7 +29,7 @@ function StatsView({ t, authToken, viewing, initialTab, notice, friends, reloadF
               {[...years, 'all'].map(y => <button key={y} className={season === y ? 'active' : ''} aria-pressed={season === y} onClick={() => setSeason(y)}>{y === 'all' ? t.seAll : `${y}${t.seYear}`}</button>)}
             </div>
           )}
-          {activeTab === 'me' && <ProfileTab key={season} t={t} authToken={authToken} range={range} season={season} />}
+          {activeTab === 'me' && <ProfileTab key={season} t={t} authToken={authToken} range={range} season={season} tz={tz} />}
           {activeTab === 'ranks' && <RankingTab key={season} t={t} authToken={authToken} range={range} season={season} />}
           {activeTab === 'stats' && <StatsTab key={season} t={t} authToken={authToken} range={range} />}
           {activeTab === 'history' && <HistoryTab key={season} t={t} authToken={authToken} range={range} />}
@@ -81,11 +82,11 @@ function StatsTab({ t, authToken, range }) {
   return (
     <div>
       <div style={{ display: 'flex', gap: 10, marginBottom: 18 }}>
-        <div style={{ flex: 1, background: 'rgba(0,0,0,0.22)', borderRadius: 10, padding: '12px', textAlign: 'center' }}>
+        <div style={{ flex: 1, background: 'rgb(var(--well) / 0.22)', borderRadius: 10, padding: '12px', textAlign: 'center' }}>
           <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--gold)', fontFamily: 'JetBrains Mono, monospace' }}>{sessionCount}</div>
           <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>{t.statsSessions}</div>
         </div>
-        <div style={{ flex: 1, background: 'rgba(0,0,0,0.22)', borderRadius: 10, padding: '12px', textAlign: 'center' }}>
+        <div style={{ flex: 1, background: 'rgb(var(--well) / 0.22)', borderRadius: 10, padding: '12px', textAlign: 'center' }}>
           <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--gold)', fontFamily: 'JetBrains Mono, monospace' }}>{stats.length}</div>
           <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>{t.statsPlayers}</div>
         </div>
@@ -127,7 +128,7 @@ function StatsTab({ t, authToken, range }) {
           {search ? t.statsNoMatch : t.statsEmpty}
         </div>
       ) : sorted.map((s, idx) => (
-        <div key={s.name} style={{ background: 'rgba(0,0,0,0.22)', borderRadius: 12, padding: '14px', marginBottom: 10 }}>
+        <div key={s.name} style={{ background: 'rgb(var(--well) / 0.22)', borderRadius: 12, padding: '14px', marginBottom: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <div style={{
@@ -168,7 +169,7 @@ function StatsTab({ t, authToken, range }) {
                 const total = rec.aWins + rec.bWins;
                 const winPct = total > 0 ? Math.round(rec.aWins / total * 100) : 50;
                 return (
-                  <span key={opp} style={{ fontSize: 10, background: 'rgba(0,0,0,0.2)', border: '1px solid var(--felt-line)', borderRadius: 8, padding: '3px 8px', color: 'var(--muted)', display: 'flex', gap: 4, alignItems: 'center' }}>
+                  <span key={opp} style={{ fontSize: 10, background: 'rgb(var(--well) / 0.2)', border: '1px solid var(--felt-line)', borderRadius: 8, padding: '3px 8px', color: 'var(--muted)', display: 'flex', gap: 4, alignItems: 'center' }}>
                     <span style={{ color: 'var(--cream-dim)' }}>{t.stVs} {opp.split(' ')[0]}</span>
                     <span style={{ color: winPct >= 50 ? 'var(--green-pos)' : 'var(--red)', fontWeight: 600 }}>{winPct}%</span>
                     <span style={{ opacity: 0.5 }}>({rec.sessions}{t.stGames})</span>
@@ -179,12 +180,12 @@ function StatsTab({ t, authToken, range }) {
           )}
           <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
             {s.selfDrawWins > 0 && (
-              <span style={{ fontSize: 10, background: 'rgba(212,175,55,0.15)', color: 'var(--gold)', padding: '2px 8px', borderRadius: 10 }}>
+              <span style={{ fontSize: 10, background: 'rgb(var(--tint) / 0.15)', color: 'var(--gold)', padding: '2px 8px', borderRadius: 10 }}>
                 {t.selfDraw.split(' ')[0]} ×{s.selfDrawWins}
               </span>
             )}
             {s.discardWins > 0 && (
-              <span style={{ fontSize: 10, background: 'rgba(255,255,255,0.05)', color: 'var(--muted)', padding: '2px 8px', borderRadius: 10 }}>
+              <span style={{ fontSize: 10, background: 'rgb(var(--lift) / 0.05)', color: 'var(--muted)', padding: '2px 8px', borderRadius: 10 }}>
                 {t.discard.split(' ')[0]} ×{s.discardWins}
               </span>
             )}
@@ -195,7 +196,7 @@ function StatsTab({ t, authToken, range }) {
                     width: 16, height: 16, borderRadius: '50%', fontSize: 9, fontWeight: 700,
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                     background: result === 'W' ? 'var(--green-pos)' : result === 'L' ? 'var(--red)' : 'var(--felt-3)',
-                    color: result === 'W' ? '#0a1f14' : result === 'L' ? '#1f0a0a' : 'var(--muted)',
+                    color: result === 'T' ? 'var(--muted)' : 'var(--felt-1)',
                   }}>{result === 'W' ? t.stWin : result === 'L' ? t.stLoss : t.stTie}</span>
                 ))}
               </span>
@@ -276,6 +277,13 @@ function HistoryTab({ t, authToken, range }) {
     } catch (e) { setError(e.message); }
   }
 
+  async function removePlace(id) {
+    try {
+      await mjApi(`/sessions/${id}/place`, { token: authToken, method: 'PATCH', body: { place: null } });
+      setSessions(prev => prev.map(s => (s.id === id ? { ...s, place: null } : s)));
+    } catch (e) { setError(e.message); }
+  }
+
   const binToggle = <button className="pv-link" onClick={() => { setSessions(null); setBin(!bin); }}>{bin ? `← ${t.back}` : t.hiBin}</button>;
   if (error) return <LoadError t={t} message={error} onRetry={() => load()} />;
   if (!sessions) return <Skeleton rows={4} />;
@@ -295,7 +303,7 @@ function HistoryTab({ t, authToken, range }) {
         const date = new Date(session.startedAt);
 
         return (
-          <div key={session.id} style={{ background: 'rgba(0,0,0,0.22)', borderRadius: 12, marginBottom: 10, overflow: 'hidden' }}>
+          <div key={session.id} style={{ background: 'rgb(var(--well) / 0.22)', borderRadius: 12, marginBottom: 10, overflow: 'hidden' }}>
             {/* Session header row */}
             <div style={{ padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 10 }}>
               <div style={{ flex: 1, minWidth: 0 }}>
@@ -305,12 +313,12 @@ function HistoryTab({ t, authToken, range }) {
                 <div style={{ fontSize: 11, color: 'var(--muted)' }}>
                   {date.toLocaleDateString(mjLocale())} {date.toLocaleTimeString(mjLocale(), { hour: '2-digit', minute: '2-digit' })}
                   &nbsp;·&nbsp;{N === 3 ? t.threePlayer : t.fourPlayer}
-                  &nbsp;·&nbsp;{rounds.length} {t.historyRounds}
+                  &nbsp;·&nbsp;{rounds.length} {t.historyRounds}{session.place ? ` · ${session.place}` : ''}
                 </div>
               </div>
               <button
                 onClick={() => setExpandedId(isExpanded ? null : session.id)}
-                style={{ fontSize: 11, padding: '5px 10px', borderRadius: 10, background: isExpanded ? 'var(--gold)' : 'rgba(255,255,255,0.08)', border: '1px solid ' + (isExpanded ? 'var(--gold)' : 'var(--felt-line)'), color: isExpanded ? 'var(--felt-1)' : 'var(--cream-dim)', cursor: 'pointer', fontWeight: 500, whiteSpace: 'nowrap' }}
+                style={{ fontSize: 11, padding: '5px 10px', borderRadius: 10, background: isExpanded ? 'var(--gold)' : 'rgb(var(--lift) / 0.08)', border: '1px solid ' + (isExpanded ? 'var(--gold)' : 'var(--felt-line)'), color: isExpanded ? 'var(--felt-1)' : 'var(--cream-dim)', cursor: 'pointer', fontWeight: 500, whiteSpace: 'nowrap' }}
               >
                 {isExpanded ? t.historyCollapse : t.historyView}
               </button>
@@ -327,6 +335,7 @@ function HistoryTab({ t, authToken, range }) {
             {isExpanded && !bin && (
               <div style={{ padding: '0 14px 10px' }}>
                 <button className="pv-link" style={{ paddingLeft: 0 }} onClick={() => setVersionsId(versionsId === session.id ? null : session.id)}>{t.hiVersions}</button>
+                {session.place && <button className="pv-link" onClick={() => removePlace(session.id)}>{t.plRemove}</button>}
                 {versionsId === session.id && <VersionList t={t} authToken={authToken} id={session.id} onReverted={() => { setVersionsId(null); load(); }} />}
               </div>
             )}
@@ -347,7 +356,7 @@ function HistoryTab({ t, authToken, range }) {
                               <div style={{
                                 width: 22, height: 22, borderRadius: '50%', fontSize: 10, fontWeight: 700,
                                 display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                background: rank === 0 ? 'var(--gold)' : 'rgba(255,255,255,0.08)',
+                                background: rank === 0 ? 'var(--gold)' : 'rgb(var(--lift) / 0.08)',
                                 color: rank === 0 ? 'var(--felt-1)' : 'var(--muted)',
                               }}>#{rank + 1}</div>
                               <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--cream)' }}>{s.name}</span>
@@ -368,7 +377,7 @@ function HistoryTab({ t, authToken, range }) {
                               { label: t.statsAvgFan,  value: s.avgFan },
                               { label: t.statsLimit,   value: s.limitHands },
                             ].map(cell => (
-                              <div key={cell.label} style={{ background: 'rgba(0,0,0,0.2)', borderRadius: 6, padding: '5px 6px', textAlign: 'center' }}>
+                              <div key={cell.label} style={{ background: 'rgb(var(--well) / 0.2)', borderRadius: 6, padding: '5px 6px', textAlign: 'center' }}>
                                 <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--cream)', fontFamily: 'var(--mono)' }}>{cell.value}</div>
                                 <div style={{ fontSize: 9, color: 'var(--muted)', marginTop: 1 }}>{cell.label}</div>
                               </div>
@@ -377,12 +386,12 @@ function HistoryTab({ t, authToken, range }) {
                           {(s.selfDrawWins > 0 || s.discardWins > 0) && (
                             <div style={{ display: 'flex', gap: 5, marginTop: 7 }}>
                               {s.selfDrawWins > 0 && (
-                                <span style={{ fontSize: 10, background: 'rgba(212,175,55,0.15)', color: 'var(--gold)', padding: '2px 8px', borderRadius: 10 }}>
+                                <span style={{ fontSize: 10, background: 'rgb(var(--tint) / 0.15)', color: 'var(--gold)', padding: '2px 8px', borderRadius: 10 }}>
                                   {t.selfDraw.split(' ')[0]} ×{s.selfDrawWins}
                                 </span>
                               )}
                               {s.discardWins > 0 && (
-                                <span style={{ fontSize: 10, background: 'rgba(255,255,255,0.05)', color: 'var(--muted)', padding: '2px 8px', borderRadius: 10 }}>
+                                <span style={{ fontSize: 10, background: 'rgb(var(--lift) / 0.05)', color: 'var(--muted)', padding: '2px 8px', borderRadius: 10 }}>
                                   {t.discard.split(' ')[0]} ×{s.discardWins}
                                 </span>
                               )}

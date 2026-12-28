@@ -26,6 +26,7 @@ api.use('/links/invites', limit(60, 1));
 api.use('/friends/code', limit(30, 1));
 api.use('/auth', require('./routes/auth'));
 api.use('/watch', require('./routes/watch'));
+api.use('/places', require('./routes/places'));
 api.get('/health', (_, res) => res.json({ ok: true, ts: Date.now(), version: release.latest }));
 api.get('/changelog', (_, res) => res.json({ latest: release.latest, releases: release.releases }));
 api.get('/version', (req, res) => {

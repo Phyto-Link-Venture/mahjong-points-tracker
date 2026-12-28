@@ -302,3 +302,48 @@ test('seasons: a year only counts its own matches, and the ranking stays between
   assert.ok(!JSON.stringify(rank).includes('opponents'));
   assert.equal((await call('GET', '/ranking', { token: stranger })).data.players.length, 0);
 });
+
+test('location: optional, private, removable; seasons follow the calendar year', async () => {
+  const [a, b, c] = [await register('Pia'), await register('Quin'), await register('Rob')];
+  const list = async token => (await call('GET', '/friends', { token })).data;
+  const A = await list(a), B = await list(b);
+  await call('POST', '/friends', { token: b, body: { code: A.code } });
+  await call('POST', `/friends/${(await list(a)).incoming[0].id}/accept`, { token: a });
+  const place = { name: 'Ming house', lat: 3.139003, lng: 101.686855 };
+  const body = game('pl', ['Pia', 'Quin', 'Rob'], [self(0), self(0), self(1)], Date.UTC(2026, 11, 31, 17));   // already 2027 in Malaysia
+  body.settings = { ...settings, place, playerIds: [A.me.userId, B.me.userId, null] };
+  assert.equal((await call('POST', '/sessions', { token: a, body })).status, 200);
+
+  const stored = await prisma.gameSession.findUnique({ where: { id: body.id } });
+  assert.deepEqual(stored.place, { name: 'Ming house', lat: 3.14, lng: 101.69 });
+  assert.ok(!JSON.stringify(stored.settings).includes('Ming'));
+  await call('PATCH', `/sessions/${body.id}/share`, { token: a, body: { shared: true } });
+  assert.ok(!JSON.stringify((await call('GET', `/watch/${body.id}`)).data).includes('Ming'), 'not in watch links');
+  assert.equal((await call('GET', '/sessions', { token: a })).data.sessions[0].place, 'Ming house');
+  const mine = (await call('GET', '/profile?season=2027&tz=Asia/Kuala_Lumpur', { token: b })).data.profile;
+  assert.deepEqual(mine.places, [{ name: 'Ming house', games: 1, winRate: 33.3, points: 0 }].map(p => ({ ...p, points: mine.netPoints })));
+  assert.ok(!JSON.stringify(mine).includes('101.'), 'a friend never gets the position');
+  assert.deepEqual((await call('GET', '/places', { token: a })).data.places, [{ name: 'Ming house', lat: 3.14, lng: 101.69 }]);
+  assert.deepEqual((await call('GET', '/places', { token: b })).data.places, []);
+  assert.equal((await call('PATCH', `/sessions/${body.id}/place`, { token: b, body: { place: null } })).status, 404);
+  await call('POST', '/ai/chat', { token: a, body: { message: 'hi' } });
+  assert.ok(!lastPrompt.includes('Ming house'), 'not sent to the assistant');
+
+  assert.equal(mine.season.year, 2027); assert.equal(mine.season.total, 9);
+  const seasons = tz => call('GET', '/profile/seasons?tz=' + tz, { token: a });
+  assert.deepEqual((await seasons('Asia/Kuala_Lumpur')).data.seasons.map(s => s.year), [2027]);
+  assert.deepEqual((await seasons('UTC')).data.seasons.map(s => s.year), [2026]);
+  assert.equal((await seasons('Nowhere')).status, 400);
+  assert.equal((await call('GET', '/profile?season=x', { token: a })).status, 400);
+  const ranks = (await call('GET', '/ranking?season=2027', { token: a })).data.players;
+  assert.ok(ranks.every(p => p.level === 0 && p.total === 9) && !JSON.stringify(ranks).includes('Ming'));
+
+  assert.equal((await call('PATCH', `/sessions/${body.id}/place`, { token: a, body: { place: null } })).status, 200);
+  await call('POST', '/sessions', { token: a, body: { ...body, rounds: [...body.rounds, self(2)] } });
+  assert.equal((await prisma.gameSession.findUnique({ where: { id: body.id } })).place, null, 'a removed place stays removed');
+  await call('POST', '/sessions', { token: a, body: { ...body, id: body.id + 'b' } });
+  assert.equal((await call('DELETE', '/places', { token: a })).data.removed, 1);
+  const log = await prisma.activityLog.findMany({ where: { resourceId: { startsWith: body.id } } });
+  assert.ok(log.length > 2 && !JSON.stringify(log).includes('Ming house'), 'the permanent log never holds the place');
+  assert.equal((await call('GET', '/profile', { token: c })).data.profile.gamesPlayed, 0);
+});

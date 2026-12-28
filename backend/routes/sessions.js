@@ -8,6 +8,8 @@ const { totalsOf } = require('../lib/stats');
 const { linkSeats } = require('../lib/links');
 const audit = require('../lib/audit');
 const period = require('../lib/period');
+const { Prisma } = require('@prisma/client');
+const { cleanPlace, placeName } = require('../lib/places');
 
 const MAX_ROUNDS = 2000;
 
@@ -30,8 +32,10 @@ const gameName = players => players.join(', ');
 router.post('/', requireAuth, wrap(async (req, res) => {
   const started = validate(req.body);
   const { id, mode, players, rounds } = req.body;
+  // The place has its own column, so it never reaches watch links, versions or the assistant. It is taken only when a
+  // match is first saved: a phone that still remembers a removed place must not bring it back.
   // playerIds (seats picked from friends) become account links and are not stored: watch links show settings publicly
-  const { playerIds, ...settings } = req.body.settings;
+  const { playerIds, place, ...settings } = req.body.settings;
   const userId = req.user.id;
 
   const attempt = () => prisma.$transaction(async tx => {
@@ -42,7 +46,7 @@ router.post('/', requireAuth, wrap(async (req, res) => {
     if (existing?.deletedAt) throw new HttpError(410, 'Session was deleted', 'deleted');
 
     if (!existing) {
-      const created = await tx.gameSession.create({ data: { ...(id ? { id } : {}), userId, mode, settings, players, rounds, startedAt: started } });
+      const created = await tx.gameSession.create({ data: { ...(id ? { id } : {}), userId, mode, settings, players, rounds, place: cleanPlace(place) || Prisma.DbNull, startedAt: started } });
       await audit(tx, req, { action: 'session.create', resourceType: 'session', resourceId: created.id, summary: `Started a game with ${gameName(players)}` });
       await linkSeats(tx, req, players, playerIds);
       return created;
@@ -68,7 +72,9 @@ router.post('/', requireAuth, wrap(async (req, res) => {
   res.json({ session: { id: session.id, syncedAt: session.syncedAt } });
 }));
 
-const LIST_FIELDS = { id: true, mode: true, players: true, rounds: true, settings: true, startedAt: true, syncedAt: true, deletedAt: true };
+const LIST_FIELDS = { id: true, mode: true, players: true, rounds: true, settings: true, place: true, startedAt: true, syncedAt: true, deletedAt: true };
+// The rough position stays on the server; admins and API keys do not see the place at all
+const withPlace = (req, s) => ({ ...s, place: req.adminId || req.apiKey ? null : placeName(s.place) });
 
 // List sessions, newest first. ?before=<ISO date>&limit=  ?deleted=1 for the bin
 router.get('/', requireAuth, wrap(async (req, res) => {
@@ -79,7 +85,7 @@ router.get('/', requireAuth, wrap(async (req, res) => {
     where: { userId: req.user.id, deletedAt: req.query.deleted === '1' ? { not: null } : null, AND: [period(req.query), before ? { startedAt: { lt: before } } : {}] },
     orderBy: { startedAt: 'desc' }, take: limit, select: LIST_FIELDS,
   });
-  res.json({ sessions, hasMore: sessions.length === limit });
+  res.json({ sessions: sessions.map(s => withPlace(req, s)), hasMore: sessions.length === limit });
 }));
 
 async function own(tx, req, { deleted = false } = {}) {
@@ -89,7 +95,19 @@ async function own(tx, req, { deleted = false } = {}) {
 }
 
 router.get('/:id', requireAuth, wrap(async (req, res) => {
-  res.json({ session: await own(prisma, req) });
+  res.json({ session: withPlace(req, await own(prisma, req)) });
+}));
+
+// Name or remove the place of one match. The activity log never contains the place itself.
+router.patch('/:id/place', requireAuth, wrap(async (req, res) => {
+  if (req.adminId || req.apiKey) throw new HttpError(403, 'Not available to admins');
+  const place = cleanPlace(req.body.place);
+  await prisma.$transaction(async tx => {
+    const s = await own(tx, req);
+    await tx.gameSession.update({ where: { id: s.id }, data: { place: place || Prisma.DbNull } });
+    await audit(tx, req, { action: 'session.place', resourceType: 'session', resourceId: s.id, summary: `${place ? 'Changed' : 'Removed'} the location of the game with ${gameName(s.players)}` });
+  });
+  res.json({ ok: true, place: placeName(place) });
 }));
 
 // Delete = move to the bin

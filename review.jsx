@@ -38,7 +38,7 @@ function Review({ t, settings, players, rounds, onEdit, onDelete, onClose }) {
           )}
 
           {settings.sessionNotes && (
-            <div style={{ fontSize: 12, color: 'var(--cream-dim)', fontStyle: 'italic', margin: '0 0 12px', padding: '8px 12px', background: 'rgba(0,0,0,0.15)', borderRadius: 8, borderLeft: '2px solid var(--felt-line)' }}>
+            <div style={{ fontSize: 12, color: 'var(--cream-dim)', fontStyle: 'italic', margin: '0 0 12px', padding: '8px 12px', background: 'rgb(var(--well) / 0.15)', borderRadius: 8, borderLeft: '2px solid var(--felt-line)' }}>
               📝 {settings.sessionNotes}
             </div>
           )}
