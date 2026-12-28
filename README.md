@@ -59,6 +59,7 @@ npx serve .
 - New release: add it to `backend/release/changelog.json` and set the same version in `config.js`. Raise `minimumSupported` to force old apps to update.
 - `scoring.js` and `backend/lib/scoring.js` must stay identical (a test checks this).
 - Schema changes go in both `backend/prisma/schema.prisma` and `backend/migrate.js`, which runs on every start.
+- Admins: `docker exec mahjong-backend node scripts/set-admin.js <email> [off]`.
 
 ## API and MCP
 

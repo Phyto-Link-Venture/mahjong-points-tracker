@@ -3,7 +3,7 @@ const { useState: useStateAuth, useEffect: useEffectAuth } = React;
 
 const API = '/api';
 
-function AuthModal({ t, onLogin, onLogout, authUser, notice, unseenNews, onOpen, onClose }) {
+function AuthModal({ t, isAdmin, onLogin, onLogout, authUser, notice, unseenNews, onOpen, onClose }) {
   const [tab, setTab] = useStateAuth(authUser ? 'profile' : 'login');
   const [name, setName] = useStateAuth('');
   const [email, setEmail] = useStateAuth('');
@@ -88,6 +88,7 @@ function AuthModal({ t, onLogin, onLogout, authUser, notice, unseenNews, onOpen,
                 <button className="btn btn-primary btn-block" onClick={() => { onClose(); onOpen('me'); }}>{t.claimTitle}</button>
                 <button className="btn btn-secondary btn-block" onClick={() => { onClose(); onOpen('activity'); }}>{t.acActivity}</button>
                 <button className="btn btn-secondary btn-block" onClick={() => { onClose(); onOpen('keys'); }}>{t.acKeys}</button>
+                {isAdmin && <button className="btn btn-secondary btn-block" onClick={() => { onClose(); onOpen('admin'); }}>{t.adTitle}</button>}
                 <button className="btn btn-ghost btn-block" onClick={() => { onLogout(); onClose(); }}>
                   {t.authSignOut}
                 </button>

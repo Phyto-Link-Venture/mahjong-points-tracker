@@ -1,7 +1,20 @@
 {
-  "latest": "2.0.2",
+  "latest": "2.1.0",
   "minimumSupported": "1.0.0",
   "releases": [
+    {
+      "version": "2.1.0",
+      "date": "2026-12-28",
+      "title": "Admin",
+      "titleZh": "管理员",
+      "items": [
+        {
+          "type": "feature",
+          "text": "Admins can see all players and everyone's activity, and open a player's account to help fix their records. Every visit shows in that player's activity log.",
+          "textZh": "管理员可查看所有玩家和活动记录，也可打开玩家的账号协助修正。每次打开都会显示在该玩家的活动记录中。"
+        }
+      ]
+    },
     {
       "version": "2.0.2",
       "date": "2026-12-28",

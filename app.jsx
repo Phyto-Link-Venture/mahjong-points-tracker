@@ -72,6 +72,8 @@ function App() {
   const [statsNotice, setStatsNotice] = useStateA('');
   const [authNotice, setAuthNotice] = useStateA('');
   const [accountTab, setAccountTab] = useStateA(null);
+  const [isAdmin, setIsAdmin] = useStateA(false);
+  const [showAdmin, setShowAdmin] = useStateA(false);
   const [showAssistant, setShowAssistant] = useStateA(false);
   const [aiReady, setAiReady] = useStateA(false);
   const [unseenNews, setUnseenNews] = useStateA(() => {
@@ -116,6 +118,12 @@ function App() {
       window.removeEventListener('mj-outbox', onOutbox);
     };
   }, []);
+
+  useEffectA(() => {
+    setIsAdmin(false);
+    if (!authToken) { setShowAdmin(false); return; }
+    mjApi('/auth/me', { token: authToken }).then(r => setIsAdmin(!!r.user.isAdmin)).catch(() => {});
+  }, [authUser?.id]);
 
   async function reloadFriends() {
     if (!live.current.authToken) return;
@@ -377,6 +385,7 @@ function App() {
   function openFrom(tab) {
     if (tab === 'me') { setStatsTab('me'); setStatsNotice(''); setShowStats(true); }
     else if (tab === 'feedback') setShowFeedback(true);
+    else if (tab === 'admin') setShowAdmin(true);
     else { if (tab === 'news') setUnseenNews(false); setAccountTab(tab); }
   }
   function closeClaim() {
@@ -405,8 +414,9 @@ function App() {
       {addCode && !claimToken && <AddFriendSheet t={t} code={addCode} authUser={authUser} authToken={authToken} onSignIn={() => setShowAuth(true)} onClose={() => { closeClaim(); reloadFriends().catch(() => {}); }} />}
       {showStats && authToken && <StatsView friends={friends} reloadFriends={reloadFriends} t={t} authToken={authToken} initialTab={statsTab} notice={statsNotice} onClose={() => setShowStats(false)} />}
       {accountTab && <AccountView t={t} authToken={authToken} initialTab={accountTab} onClose={() => setAccountTab(null)} />}
+      {showAdmin && isAdmin && <AdminView t={t} authToken={authToken} onClose={() => setShowAdmin(false)} />}
       {showAssistant && authToken && <AssistantSheet t={t} authToken={authToken} onClose={() => setShowAssistant(false)} />}
-      {showAuth && <AuthModal t={t} authUser={authUser} notice={authNotice} unseenNews={unseenNews} onOpen={openFrom} onLogin={handleLogin} onLogout={handleLogout} onClose={() => { setShowAuth(false); setAuthNotice(''); }} />}
+      {showAuth && <AuthModal t={t} isAdmin={isAdmin} authUser={authUser} notice={authNotice} unseenNews={unseenNews} onOpen={openFrom} onLogin={handleLogin} onLogout={handleLogout} onClose={() => { setShowAuth(false); setAuthNotice(''); }} />}
       {showFeedback && <FeedbackSheet t={t} authToken={authToken} onClose={() => setShowFeedback(false)} />}
       {showJoin && <JoinSheet t={t} onJoin={id => { setWatchingSessionId(id); setShowJoin(false); }} onClose={() => setShowJoin(false)} />}
       {!claimToken && !addCode && showOnboarding && <OnboardingModal t={t} onDone={dismissOnboarding} />}

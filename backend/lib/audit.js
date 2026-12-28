@@ -3,8 +3,8 @@
 async function audit(tx, req, { action, resourceType, resourceId, summary, changes, ownerId, actorId, actorType }) {
   await tx.activityLog.create({
     data: {
-      actorType: actorType || (req.apiKey ? 'api_key' : 'user'),
-      actorId: actorId ?? req.user?.id ?? null,
+      actorType: actorType || (req.adminId ? 'admin' : req.apiKey ? 'api_key' : 'user'),
+      actorId: req.adminId ?? actorId ?? req.user?.id ?? null,
       ownerId: ownerId ?? actorId ?? req.user?.id ?? null,
       action, resourceType, resourceId: resourceId ?? null, summary,
       changes: changes ?? undefined,

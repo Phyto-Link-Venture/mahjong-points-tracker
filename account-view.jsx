@@ -19,7 +19,8 @@ function AccountView({ t, authToken, initialTab, onClose }) {
   );
 }
 
-function ActivityTab({ t, authToken }) {
+function ActivityTab({ t, authToken, users }) {
+  const [who, setWho] = useStateAC('');
   const [filter, setFilter] = useStateAC('');
   const [from, setFrom] = useStateAC('');
   const [data, setData] = useStateAC(null);
@@ -28,18 +29,19 @@ function ActivityTab({ t, authToken }) {
   async function load(before) {
     const request = ++latest.current;
     setError('');
-    const q = new URLSearchParams({ ...(filter ? { action: filter } : {}), ...(from ? { from: new Date(from + 'T00:00').toISOString() } : {}), ...(before ? { before } : {}) });
+    const q = new URLSearchParams({ ...(users ? (who ? { user: who } : { all: '1' }) : {}), ...(filter ? { action: filter } : {}), ...(from ? { from: new Date(from + 'T00:00').toISOString() } : {}), ...(before ? { before } : {}) });
     try {
       const d = await mjApi(`/activity?${q}`, { token: authToken });
       if (request !== latest.current) return;
       setData(prev => ({ ...d, entries: before ? [...prev.entries, ...d.entries] : d.entries }));
     } catch (e) { if (request === latest.current) setError(e.message); }
   }
-  useEffectAC(() => { setData(null); load(); }, [filter, from]);
+  useEffectAC(() => { setData(null); load(); }, [filter, from, who]);
   return (
     <div>
+      {users && <select className="pv-select" aria-label={t.tabPlayers} value={who} onChange={e => setWho(e.target.value)}><option value="">{t.adEveryone}</option>{users.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}</select>}
       <div className="chips">
-        {[['', t.acAll], ['session', t.acGames], ['player', t.acPlayers], ['auth', t.acSignIn], ['apikey', t.acKeys]].map(([k, l]) =>
+        {[['', t.acAll], ['session', t.acGames], ['player', t.acPlayers], ['auth', t.acSignIn], ['apikey', t.acKeys], ...(users ? [['admin', t.adTitle]] : [])].map(([k, l]) =>
           <button key={k} className={filter === k ? 'active' : ''} aria-pressed={filter === k} onClick={() => setFilter(k)}>{l}</button>)}
         <input type="date" aria-label={t.acFrom} value={from} onChange={e => setFrom(e.target.value)} />
       </div>
@@ -49,12 +51,59 @@ function ActivityTab({ t, authToken }) {
           {data.entries.map(e => (
             <div key={e.id} className="pv-row"><div>
               <div style={{ fontSize: 14 }}>{mjActivity(e.summary)}</div>
-              <div className="pv-sub">{new Date(e.createdAt).toLocaleString(mjLocale())}{e.actor ? ` · ${t.acBy} ${e.actor}` : ''}{e.actorType === 'api_key' ? ' (API)' : e.actorType === 'ai_agent' ? ' (AI)' : ''}</div>
+              <div className="pv-sub">{new Date(e.createdAt).toLocaleString(mjLocale())}{e.actor ? ` · ${t.acBy} ${e.actor}` : ''}{e.actorType === 'admin' ? ` (${t.adTitle})` : e.actorType === 'api_key' ? ' (API)' : e.actorType === 'ai_agent' ? ' (AI)' : ''}{e.owner ? ` · ${t.adIn} ${e.owner}` : ''}</div>
             </div></div>
           ))}
           {data.hasMore && <button className="btn btn-ghost btn-block" onClick={() => load(data.entries.at(-1).createdAt)}>{t.loadMore}</button>}
         </div>
       )}
+    </div>
+  );
+}
+
+// Admin: all accounts, everyone's activity, and opening a player's account.
+// The player's token is only handed to the stats screens; this phone's own sign-in and current game are untouched.
+function AdminView({ t, authToken, onClose }) {
+  const [tab, setTab] = useStateAC('users');
+  const [users, setUsers] = useStateAC(null);
+  const [error, setError] = useStateAC('');
+  const [busy, setBusy] = useStateAC(false);
+  const [viewing, setViewing] = useStateAC(null);
+  async function load() { setError(''); try { setUsers((await mjApi('/admin/users', { token: authToken })).users); } catch (e) { setError(e.message); } }
+  useEffectAC(() => { load(); }, []);
+  async function open(u) {
+    setBusy(true); setError('');
+    try {
+      const { token, user } = await mjApi(`/admin/users/${u.id}/open`, { token: authToken, method: 'POST' });
+      setViewing({ token, user, friends: await mjApi('/friends', { token }) });
+    } catch (e) { setError(e.message); } finally { setBusy(false); }
+  }
+  if (viewing) return <StatsView t={t} authToken={viewing.token} viewing={viewing.user.name} friends={viewing.friends} onClose={() => { setViewing(null); load(); }} />;
+  const day = d => new Date(d).toLocaleDateString(mjLocale());
+  return (
+    <div className="sheet-backdrop" style={{ zIndex: 400 }} onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="sheet">
+        <div className="sheet-header"><h2>{t.adTitle}</h2><button className="close-btn" aria-label={t.close} onClick={onClose}>×</button></div>
+        <div className="tabbar" role="tablist">{[['users', t.adUsers], ['log', t.acActivity]].map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
+        <div className="sheet-body">
+          {error && <LoadError t={t} message={error} onRetry={load} />}
+          {!users ? !error && <Skeleton rows={5} /> : tab === 'log' ? <ActivityTab t={t} authToken={authToken} users={users} /> : (
+            <div>
+              <p className="pv-hint">{t.adHint}</p>
+              {users.map(u => (
+                <div key={u.id} className="pv-row">
+                  <div style={{ minWidth: 0 }}>
+                    <div className="pv-name">{u.name}{u.isAdmin ? ` · ${t.adTitle}` : ''}</div>
+                    <div className="pv-sub" style={{ overflowWrap: 'anywhere' }}>{u.email}</div>
+                    <div className="pv-sub">{u.games} {t.statsGamesSuffix} · {u.lastActive ? `${t.adLast} ${day(u.lastActive)}` : t.adNever}</div>
+                  </div>
+                  {!u.isAdmin && <button className="btn btn-secondary" disabled={busy} onClick={() => open(u)}>{t.adOpen}</button>}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
@@ -212,4 +261,4 @@ function AssistantSheet({ t, authToken, onClose }) {
   );
 }
 
-Object.assign(window, { AccountView, VersionGate, AssistantSheet });
+Object.assign(window, { AdminView, AccountView, VersionGate, AssistantSheet });

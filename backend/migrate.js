@@ -28,6 +28,7 @@ const STATEMENTS = [
   `CREATE UNIQUE INDEX IF NOT EXISTS "PlayerInvite_token_key" ON "PlayerInvite"("token")`,
   `CREATE INDEX IF NOT EXISTS "PlayerInvite_ownerId_nameKey_idx" ON "PlayerInvite"("ownerId", "nameKey")`,
 
+  `ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "isAdmin" BOOLEAN NOT NULL DEFAULT false`,
   `ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "friendCode" TEXT`,
   `CREATE UNIQUE INDEX IF NOT EXISTS "User_friendCode_key" ON "User"("friendCode")`,
   `CREATE TABLE IF NOT EXISTS "Friendship" (

@@ -98,7 +98,7 @@ router.get('/me', require('../middleware/requireAuth'), async (req, res) => {
   try {
     const user = await prisma.user.findUnique({ where: { id: req.user.id } });
     if (!user) return res.status(404).json({ error: 'User not found' });
-    res.json({ user: safeUser(user) });
+    res.json({ user: { ...safeUser(user), isAdmin: user.isAdmin } });
   } catch {
     res.status(500).json({ error: 'Server error' });
   }

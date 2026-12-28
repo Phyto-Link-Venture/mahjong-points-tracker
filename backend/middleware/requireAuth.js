@@ -33,6 +33,13 @@ module.exports = wrap(async (req, res, next) => {
   } catch {
     return res.status(401).json({ error: 'Invalid or expired token' });
   }
+  if (req.user.admin) {
+    const admin = await prisma.user.findUnique({ where: { id: req.user.admin }, select: { isAdmin: true } });
+    if (!admin?.isAdmin) return res.status(401).json({ error: 'Invalid or expired token' });
+    req.adminId = req.user.admin;
+    // Admins can look at everything and correct games, names and links, but not speak for the player or mint keys
+    if (req.method !== 'GET' && !/\/(sessions|players|links)$/.test(req.baseUrl)) return res.status(403).json({ error: 'Not available to admins' });
+  }
   if (needsRenewal(req.user)) {
     const user = await prisma.user.findUnique({ where: { id: req.user.id }, select: { id: true, email: true, name: true } });
     if (!user) return res.status(401).json({ error: 'Invalid or expired token' });

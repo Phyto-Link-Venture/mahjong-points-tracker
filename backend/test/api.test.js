@@ -227,3 +227,36 @@ test('sign-ins renew while in use and expire when not', async () => {
   assert.equal(expired.status, 401);
   assert.equal(expired.headers.get('x-renewed-token'), null);
 });
+
+test('admin: only admins get in, opening an account is limited and logged', async () => {
+  const jwt = require('jsonwebtoken');
+  const id = token => jwt.decode(token).id;
+  for (const path of ['/admin/users', '/activity?all=1', `/activity?user=${id(yen)}`]) assert.equal((await call('GET', path, { token: zw })).status, 403, path);
+  assert.equal((await call('POST', `/admin/users/${id(yen)}/open`, { token: zw })).status, 403);
+  assert.equal((await call('GET', '/admin/users')).status, 401);
+
+  await prisma.user.update({ where: { id: id(zw) }, data: { isAdmin: true } });
+  const { data } = await call('GET', '/admin/users', { token: zw });
+  assert.ok(data.users.length >= 3);
+  assert.ok(!JSON.stringify(data).includes('passwordHash'));
+  assert.equal((await call('POST', `/admin/users/${id(zw)}/open`, { token: zw })).status, 403);
+  const { token } = (await call('POST', `/admin/users/${id(yen)}/open`, { token: zw })).data;
+  assert.ok(jwt.decode(token).exp - Date.now() / 1000 <= 3600);
+
+  assert.deepEqual((await call('GET', '/sessions', { token })).data.sessions.map(s => s.id), (await call('GET', '/sessions', { token: yen })).data.sessions.map(s => s.id));
+  assert.equal((await call('POST', '/keys', { token, body: { name: 'x' } })).status, 403);
+  assert.equal((await call('POST', '/friends', { token, body: { code: 'ABCDEFGH' } })).status, 403);
+  assert.equal((await call('GET', '/admin/users', { token })).status, 403);
+  assert.equal((await call('GET', '/activity?all=1', { token })).status, 403);
+
+  await call('POST', '/sessions', { token: yen, body: game('adm', ['Mei', 'Ken', 'Yen'], [self(0)], 1700000000000) });
+  assert.equal((await call('POST', '/players/rename', { token, body: { from: 'Mei', to: 'Meimei' } })).status, 200);
+  const log = (await call('GET', '/activity', { token: yen })).data.entries;
+  assert.ok(log.some(e => e.action === 'admin.open' && e.actor === 'Zw'));
+  assert.ok(log.some(e => e.summary.startsWith('Renamed "Mei"') && e.actorType === 'admin' && e.actor === 'Zw'));
+  assert.ok((await call('GET', '/activity?all=1', { token: zw })).data.entries.some(e => e.owner === 'Yen'));
+
+  await prisma.user.update({ where: { id: id(zw) }, data: { isAdmin: false } });
+  assert.equal((await call('GET', '/sessions', { token })).status, 401);
+  assert.equal((await call('GET', '/admin/users', { token: zw })).status, 403);
+});

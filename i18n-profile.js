@@ -1,6 +1,7 @@
 // Strings for profiles, account, history versions and the assistant
 Object.assign(window.I18N.en, {
   confirmResetEmpty: "Start a new game?", confirmResetSignedOut: "Start a new game? This one is kept on this phone and uploads when you sign in.", waitingUpload: "games waiting to upload", waitingSignIn: "sign in to save them",
+  adTitle: "Admin", adUsers: "Players", adEveryone: "Everyone", adIn: "in the records of", adOpen: "Open", adLast: "last active", adNever: "not active yet", adViewing: "Viewing", adHint: "Open an account to see what that player sees. They can see in their activity log that you opened it.", adViewHint: "You are in this player's account as admin. Changes here affect their records and are logged under your name.",
   stVs: "vs", stGames: "g", stWin: "W", stLoss: "L", stTie: "–", vcExample: "e.g. “Ken won 8 fan self-draw, Mei has 2 flowers”", vcRec: "REC", vcSec: "s",
   close: "Close", acFrom: "From", hiAnalysis: "Session analysis", key_read: "read", key_write: "write",
   vcTitle: "Voice entry", vcHint: "Say who won, how many fan, and self-draw or discard.", vcTapRec: "Tap to record", vcTapStop: "Tap to stop", vcListening: "Listening…", vcSuggestion: "AI suggestion",
@@ -41,6 +42,7 @@ Object.assign(window.I18N.en, {
 });
 Object.assign(window.I18N.zh, {
   confirmResetEmpty: "开始新对局？", confirmResetSignedOut: "开始新对局？本场会先保存在这台手机，登录后自动上传。", waitingUpload: "场对局待上传", waitingSignIn: "登录后保存",
+  adTitle: "管理员", adUsers: "所有玩家", adEveryone: "所有人", adIn: "所属账号", adOpen: "打开", adLast: "最近活动", adNever: "尚无活动", adViewing: "正在查看", adHint: "打开账号即可看到该玩家看到的内容。对方的活动记录会显示你打开过。", adViewHint: "你正以管理员身份查看此账号。在这里的修改会影响对方的记录，并记在你的名下。",
   stVs: "对", stGames: "场", stWin: "胜", stLoss: "负", stTie: "平", vcExample: "例：“阿明自摸 8 番，阿美有 2 朵花”", vcRec: "录音中", vcSec: " 秒",
   close: "关闭", acFrom: "起始日期", hiAnalysis: "本场分析", key_read: "读取", key_write: "修改",
   vcTitle: "语音录入", vcHint: "说出谁赢、几番，以及自摸或放炮。", vcTapRec: "点击开始录音", vcTapStop: "点击停止", vcListening: "正在识别…", vcSuggestion: "AI 建议",
@@ -92,6 +94,8 @@ Object.assign(window.I18N.zh, {
     [/^"(.+)" and "(.+)" played in the same game, so they cannot be merged$/, '“$1”和“$2”曾在同一场对局，不能合并。'], [/^"(.+)" and "(.+)" played in the same game, so they cannot be the same person$/, '“$1”和“$2”曾在同一场对局，不可能是同一人。'],
     ['Limit of 10 keys reached', '最多只能有 10 个密钥。'], ['Not shared', '此对局未分享。'], ['Not found', '找不到内容。'], ['Version not found', '找不到此版本。'], ['Request too large', '内容太大。'],
     ['Could not understand the recording. Please try again.', '听不清录音，请重试。'], ['Voice entry is not set up on the server', '语音录入尚未启用。'], ['Already exists', '已存在。'],
+    ['Admins only', '仅限管理员。'], ['Admin accounts cannot be opened', '不能打开管理员账号。'], ['Not available to admins', '管理员不能代替玩家执行此操作。'],
+    [/^Opened the account of (.+) as admin$/, '以管理员身份打开了 $1 的账号'], [/^Made (.+) an admin$/, '将 $1 设为管理员'], [/^Removed (.+) as admin$/, '取消了 $1 的管理员权限'],
     ['Created the account', '创建了账号'], ['Signed in', '登录'], ['Signed in with Google', '使用 Google 登录'], ['Failed sign-in attempt', '登录失败'], ['Assistant answered a question', '助手回答了问题'],
     [/^(.+) and (.+) are now friends$/, '$1 和 $2 成为好友'], [/^(.+) asked (.+) to be friends$/, '$1 向 $2 发送好友请求'], ['Removed a friend', '移除了好友'], ['Removed a friend request', '移除了好友请求'],
     [/^Created a profile link for "(.+)"$/, '为“$1”创建了档案链接'], [/^(.+) linked to "(.+)" in (.+)'s games$/, '$1 关联了 $3 记录中的“$2”'], [/^Linked own account to "(.+)"$/, '将自己关联到“$1”'], [/^Linked "(.+)" to (.+)$/, '将“$1”关联到 $2'], [/^Unlinked (.+) from "(.+)"$/, '取消了 $1 与“$2”的关联'],

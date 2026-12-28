@@ -1059,3 +1059,5 @@ input:focus { border-color: var(--gold); }
 .history-table th, .bonus-table th { text-transform: none; }
 
 .waiting-bar { display: block; width: 100%; padding: 10px 16px; border: none; border-bottom: 1px solid var(--felt-line); background: rgba(200,168,75,0.15); color: var(--gold); font: 600 13px var(--sans); cursor: pointer; }
+
+.pv-select { width: 100%; padding: 10px 12px; margin-bottom: 10px; background: rgba(0,0,0,0.25); color: var(--cream); border: 1px solid var(--felt-line); border-radius: 10px; font: 16px var(--sans); color-scheme: dark; }

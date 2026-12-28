@@ -1,20 +1,21 @@
 // Player stats view — stats, history, player management
 const { useState: useStateSV, useEffect: useEffectSV, useCallback: useCallbackSV } = React;
 
-function StatsView({ t, authToken, initialTab, notice, friends, reloadFriends, onClose }) {
+function StatsView({ t, authToken, viewing, initialTab, notice, friends, reloadFriends, onClose }) {
   const [activeTab, setActiveTab] = useStateSV(initialTab || 'me');
-  const tabs = [['me', t.tabMe], ['stats', t.tabStats], ['history', t.tabHistory], ['players', t.tabPlayers], ['friends', t.tabFriends]];
+  const tabs = [['me', t.tabMe], ['stats', t.tabStats], ['history', t.tabHistory], ['players', t.tabPlayers], ...(viewing ? [] : [['friends', t.tabFriends]])];
   return (
     <div className="sheet-backdrop" style={{ zIndex: 400 }} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="sheet" onClick={e => e.stopPropagation()}>
         <div className="sheet-header">
-          <h2>{t.statsTitle}</h2>
+          <h2>{viewing ? `${t.adViewing} ${viewing}` : t.statsTitle}</h2>
           <button className="close-btn" aria-label={t.close} onClick={onClose}>×</button>
         </div>
         <div className="tabbar" role="tablist">
           {tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={activeTab === k} className={activeTab === k ? 'active' : ''} onClick={() => setActiveTab(k)}>{l}{k === 'friends' && friends?.incoming.length > 0 && <span className="dot" />}</button>)}
         </div>
         <div className="sheet-body">
+          {viewing && <p className="pv-hint" role="status">{t.adViewHint}</p>}
           {notice && activeTab === 'me' && <div role="status" style={{ color: 'var(--gold)', fontWeight: 600, marginBottom: 14 }}>{notice}</div>}
           {activeTab === 'me' && <ProfileTab t={t} authToken={authToken} />}
           {activeTab === 'stats' && <StatsTab t={t} authToken={authToken} />}
