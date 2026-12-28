@@ -29,7 +29,7 @@ function AuthModal({ t, onLogin, onLogout, authUser, notice, unseenNews, onOpen,
             body: JSON.stringify({ credential }),
           });
           const data = await res.json();
-          if (!res.ok) throw new Error(data.error || 'Google login failed');
+          if (!res.ok) throw new Error(mjError(data.error || 'Server error'));
           onLogin(data.user, data.token);
           onClose();
         } catch (e) {
@@ -55,7 +55,7 @@ function AuthModal({ t, onLogin, onLogout, authUser, notice, unseenNews, onOpen,
         body: JSON.stringify(body),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Request failed');
+      if (!res.ok) throw new Error(mjError(data.error || 'Server error'));
       onLogin(data.user, data.token);
       onClose();
     } catch (e) {

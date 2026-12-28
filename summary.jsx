@@ -104,7 +104,7 @@ function SummarySheet({ t, settings, players, rounds, onRematch, onClose }) {
 
           {/* Session info */}
           <div style={{ textAlign: 'center', fontSize: 11, color: 'var(--muted)', marginBottom: 20 }}>
-            {rounds.length} {t.historyRounds} · {new Date().toLocaleString()}
+            {rounds.length} {t.historyRounds} · {new Date().toLocaleString(mjLocale())}
           </div>
 
           {/* Action buttons */}

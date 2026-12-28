@@ -344,7 +344,7 @@ input:focus { border-color: var(--gold); }
   gap: 14px;
   font-size: 13px;
   color: var(--cream-dim);
-  z-index: 800;
+  z-index: 40;   /* below open panels */
   white-space: nowrap;
   box-shadow: var(--shadow);
   animation: fadeIn 0.2s ease;
@@ -1023,7 +1023,7 @@ input:focus { border-color: var(--gold); }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
 .chips button { padding: 8px 12px; border-radius: 16px; font-size: 12px; background: var(--felt-2); color: var(--muted); border: 1px solid var(--felt-line); cursor: pointer; }
 .chips button.active { background: var(--gold); border-color: var(--gold); color: var(--felt-1); font-weight: 600; }
-.chips input[type=date] { padding: 6px 10px; font-size: 12px; width: auto; color-scheme: dark; }
+.chips input[type=date] { padding: 6px 10px; font-size: 12px; width: auto; color-scheme: dark; background: rgba(0,0,0,0.25); color: var(--cream); border: 1px solid var(--felt-line); border-radius: 999px; font-family: var(--sans); }
 .nw { flex: 0 0 72px; font-size: 11px; font-weight: 600; line-height: 21px; color: var(--cream-dim); }
 .nw-feature { color: var(--gold); }
 .nw-security { color: var(--red); }
@@ -1054,3 +1054,6 @@ input:focus { border-color: var(--gold); }
 .topbar > div:last-child { flex-shrink: 0; }
 @media (max-width: 400px) { .topbar { padding-left: 16px; padding-right: 16px; } .lang-toggle button { padding: 5px 9px; } .brand-name { font-size: 14px; } .icon-btn { padding: 4px 3px; } .fab { font-size: 14px; gap: 5px; padding: 0 6px; } }
 @media (max-width: 359px) { .fab { font-size: 13px; } .player-tile .pdealer-pin { padding: 1px 4px; font-size: 8px; letter-spacing: 0; } }
+
+/* Player names keep the spelling people typed */
+.history-table th, .bonus-table th { text-transform: none; }

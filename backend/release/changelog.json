@@ -1,7 +1,25 @@
 {
-  "latest": "2.0.0",
+  "latest": "2.0.1",
   "minimumSupported": "1.0.0",
   "releases": [
+    {
+      "version": "2.0.1",
+      "date": "2026-12-28",
+      "title": "Better Chinese",
+      "titleZh": "中文界面完善",
+      "items": [
+        {
+          "type": "improvement",
+          "text": "Voice entry, error messages, the activity log, dates and exported images are now fully in Chinese when Chinese is selected.",
+          "textZh": "语音录入、错误提示、活动记录、日期和导出图片现已全部中文化。"
+        },
+        {
+          "type": "improvement",
+          "text": "New visitors with a Chinese phone start in Chinese.",
+          "textZh": "手机语言为中文的新用户会直接看到中文界面。"
+        }
+      ]
+    },
     {
       "version": "2.0.0",
       "date": "2026-12-28",

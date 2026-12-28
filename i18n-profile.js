@@ -1,5 +1,9 @@
 // Strings for profiles, account, history versions and the assistant
 Object.assign(window.I18N.en, {
+  stVs: "vs", stGames: "g", stWin: "W", stLoss: "L", stTie: "–", vcExample: "e.g. “Ken won 8 fan self-draw, Mei has 2 flowers”", vcRec: "REC", vcSec: "s",
+  close: "Close", acFrom: "From", hiAnalysis: "Session analysis", key_read: "read", key_write: "write",
+  vcTitle: "Voice entry", vcHint: "Say who won, how many fan, and self-draw or discard.", vcTapRec: "Tap to record", vcTapStop: "Tap to stop", vcListening: "Listening…", vcSuggestion: "AI suggestion",
+  vcMissing: "Not detected", vcAdjust: "You can change anything on the next screen before saving.", vcFill: "Fill in details", vcAgain: "Record again", vcMic: "Please allow microphone access.", vcFailed: "Could not process the recording. Please try again.",
   tabMe: "Me", tabFriends: "Friends", more: "More", menu: "Menu", modeFan: "fan", modeSimple: "simple", modeHold: "dealer holds",
   frMyCode: "My friend code", frMyHint: "Friends can open your link, scan the code, or type it.", frAddTitle: "Add a friend", frAddPh: "Friend code", frAdd: "Add",
   frSent: "Request sent to {name}.", frNow: "You and {name} are now friends.", frIncoming: "Friend requests", frAccept: "Accept", frDecline: "Decline",
@@ -17,7 +21,7 @@ Object.assign(window.I18N.en, {
   meNet: "Net points", meRounds: "rounds", meGames: "Games", meFirst: "1st places", meDealIn: "Deal-in rate", meSelfDraw: "Self-draws",
   meBestFan: "Best fan", meTrend: "Net points over time", meOpponents: "Against", meRecent: "Recent games", meLinked: "Linked names",
   meLinkedOwn: "my own records", meLinkedBy: "recorded by", meUnlink: "Unlink", meUnlinkConfirm: "Unlink this name? Its games will leave the profile.",
-  meWinHint: "rounds won out of rounds with a winner", meH2H: "wins",
+  meWinHint: "Win rate: rounds won out of rounds with a winner.", meH2H: "Wins",
   plInvite: "Invite", plLinkedTo: "Linked to", plYou: "You", plNotLinked: "Not linked",
   plHint: "Invite a player to link this name to their own login. They will see their win rate and history from your games.",
   plInviteTitle: "Profile link for", plInviteHint: "Send this only to that player. The first person to open it and sign in gets this profile. Works once, for 30 days.",
@@ -35,6 +39,10 @@ Object.assign(window.I18N.en, {
   aiTitle: "Ask about your stats", aiPh: "Who do I win against most?", aiSend: "Send", aiStop: "Stop", aiHint: "Answers use only your own records and can be wrong.", aiError: "The assistant is unavailable right now.",
 });
 Object.assign(window.I18N.zh, {
+  stVs: "对", stGames: "场", stWin: "胜", stLoss: "负", stTie: "平", vcExample: "例：“阿明自摸 8 番，阿美有 2 朵花”", vcRec: "录音中", vcSec: " 秒",
+  close: "关闭", acFrom: "起始日期", hiAnalysis: "本场分析", key_read: "读取", key_write: "修改",
+  vcTitle: "语音录入", vcHint: "说出谁赢、几番，以及自摸或放炮。", vcTapRec: "点击开始录音", vcTapStop: "点击停止", vcListening: "正在识别…", vcSuggestion: "AI 建议",
+  vcMissing: "未识别", vcAdjust: "保存前可在下一页修改任何内容。", vcFill: "填入详情", vcAgain: "重新录音", vcMic: "请允许使用麦克风。", vcFailed: "录音处理失败，请重试。",
   tabMe: "我", tabFriends: "好友", more: "更多", menu: "菜单", modeFan: "算番", modeSimple: "简易", modeHold: "连庄",
   frMyCode: "我的好友码", frMyHint: "好友可以打开链接、扫码或输入此码。", frAddTitle: "添加好友", frAddPh: "好友码", frAdd: "添加",
   frSent: "已向 {name} 发送请求。", frNow: "你和 {name} 已成为好友。", frIncoming: "好友请求", frAccept: "接受", frDecline: "拒绝",
@@ -52,7 +60,7 @@ Object.assign(window.I18N.zh, {
   meNet: "净得分", meRounds: "局", meGames: "场次", meFirst: "第一名", meDealIn: "放炮率", meSelfDraw: "自摸",
   meBestFan: "最高番", meTrend: "净得分走势", meOpponents: "对手", meRecent: "最近对局", meLinked: "已关联的名字",
   meLinkedOwn: "我的记录", meLinkedBy: "记分人", meUnlink: "取消关联", meUnlinkConfirm: "取消关联此名字？相关对局将从档案中移除。",
-  meWinHint: "赢的局数 ÷ 有人胡牌的局数", meH2H: "胜",
+  meWinHint: "胜率 = 赢的局数 ÷ 有人胡牌的局数（不含流局）。", meH2H: "胜局",
   plInvite: "邀请", plLinkedTo: "已关联", plYou: "你", plNotLinked: "未关联",
   plHint: "邀请玩家把这个名字关联到自己的账号，对方就能看到胜率和对局记录。",
   plInviteTitle: "档案链接：", plInviteHint: "只发给该玩家本人。第一个打开并登录的人会获得此档案。只能使用一次，30 天内有效。",
@@ -69,3 +77,33 @@ Object.assign(window.I18N.zh, {
   nwfeature: "新增", nwimprovement: "改进", nwfix: "修复", nwsecurity: "安全",
   aiTitle: "询问你的数据", aiPh: "我对谁的胜率最高？", aiSend: "发送", aiStop: "停止", aiHint: "回答只根据你自己的记录，可能有误。", aiError: "助手暂时无法使用。",
 });
+
+// Server messages and activity entries arrive in English; show them in Chinese when the app is in Chinese
+(function () {
+  const PAIRS = [
+    ['Network error', '网络连接失败，请检查网络后重试。'], ['Server error', '服务器出错，请稍后重试。'], ['Too many requests, please wait a moment', '操作太频繁，请稍后再试。'],
+    ['Invalid credentials', '邮箱或密码错误。'], ['Email already registered', '此邮箱已注册，请直接登录。'], ['Password must be at least 6 characters', '密码至少 6 位。'], ['Name is required', '请填写昵称。'], ['Invalid value', '请检查填写的内容。'],
+    ['Invalid Google credential', 'Google 登录失败。'], ['Google email is not verified', 'Google 邮箱尚未验证。'], ['Unauthorized', '请先登录。'], ['Invalid or expired token', '登录已过期，请重新登录。'],
+    ['Friend code not found', '找不到此好友码。'], ['That is your own code', '这是你自己的好友码。'], ['You can only link friends', '只能关联好友。'], ['Request not found', '找不到此请求。'],
+    ['No games with that player', '没有该玩家的对局。'], ['This player is already linked', '此玩家已关联。'], ['This player is already linked to someone else', '此玩家已关联到其他人。'], ['Already linked to this account', '已关联到此账号。'],
+    ['These two players are linked to different accounts', '这两位玩家关联了不同的账号，无法合并。'], ['You created this link. Send it to the player, or use "This is me" if it is you.', '这是你创建的链接，请发给该玩家；如果是你本人，请点“这是我”。'],
+    [/^"(.+)" and "(.+)" played in the same game, so they cannot be merged$/, '“$1”和“$2”曾在同一场对局，不能合并。'], [/^"(.+)" and "(.+)" played in the same game, so they cannot be the same person$/, '“$1”和“$2”曾在同一场对局，不可能是同一人。'],
+    ['Limit of 10 keys reached', '最多只能有 10 个密钥。'], ['Not shared', '此对局未分享。'], ['Not found', '找不到内容。'], ['Version not found', '找不到此版本。'], ['Request too large', '内容太大。'],
+    ['Could not understand the recording. Please try again.', '听不清录音，请重试。'], ['Voice entry is not set up on the server', '语音录入尚未启用。'], ['Already exists', '已存在。'],
+    ['Created the account', '创建了账号'], ['Signed in', '登录'], ['Signed in with Google', '使用 Google 登录'], ['Failed sign-in attempt', '登录失败'], ['Assistant answered a question', '助手回答了问题'],
+    [/^(.+) and (.+) are now friends$/, '$1 和 $2 成为好友'], [/^(.+) asked (.+) to be friends$/, '$1 向 $2 发送好友请求'], ['Removed a friend', '移除了好友'], ['Removed a friend request', '移除了好友请求'],
+    [/^Created a profile link for "(.+)"$/, '为“$1”创建了档案链接'], [/^(.+) linked to "(.+)" in (.+)'s games$/, '$1 关联了 $3 记录中的“$2”'], [/^Linked own account to "(.+)"$/, '将自己关联到“$1”'], [/^Linked "(.+)" to (.+)$/, '将“$1”关联到 $2'], [/^Unlinked (.+) from "(.+)"$/, '取消了 $1 与“$2”的关联'],
+    [/^Added "(.+)" to a game from the friend list$/, '从好友列表将“$1”加入对局'], [/^Renamed "(.+)" to "(.+)" in (\d+) games$/, '将“$1”改名为“$2”（$3 场）'],
+    [/^Started a game with (.+)$/, '开始对局：$1'], [/^Game with (.+): (\d+) rounds$/, '对局 $1：共 $2 局'], [/^Edited the game with (.+)$/, '修改了对局：$1'], [/^Deleted the game with (.+)$/, '删除了对局：$1'], [/^Restored the game with (.+)$/, '恢复了对局：$1'],
+    [/^Went back to version (\d+) of the game with (.+)$/, '恢复到版本 $1：$2'], [/^Started sharing the game with (.+)$/, '开始分享对局：$1'], [/^Stopped sharing the game with (.+)$/, '停止分享对局：$1'],
+    [/^Created API key "(.+)"$/, '创建了 API 密钥“$1”'], [/^Revoked API key "(.+)"$/, '撤销了 API 密钥“$1”'],
+  ];
+  const translate = text => {
+    if (window.MJ_LANG !== 'zh') return text;
+    for (const [from, to] of PAIRS) if (typeof from === 'string' ? from === text : from.test(text)) return typeof from === 'string' ? to : text.replace(from, to);
+    return null;
+  };
+  window.mjError = text => translate(text) ?? '操作失败，请重试。';   // never show an untranslated error
+  window.mjActivity = text => (window.MJ_LANG === 'zh' ? (translate(text) ?? text).replace(/, /g, '、') : text);
+  window.mjLocale = () => (window.MJ_LANG === 'zh' ? 'zh-CN' : undefined);
+})();

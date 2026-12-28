@@ -111,7 +111,7 @@ function ProfileTab({ t, authToken }) {
           <div className="pv-sub">{t.meNet} · {p.netCash < 0 ? '−' : '+'}{t.settlementCurrency} {Math.abs(p.netCash).toFixed(2)}</div>
         </div>
       </div>
-      <p className="pv-hint">{t.statsWinRate}: {t.meWinHint}.</p>
+      <p className="pv-hint">{t.meWinHint}</p>
       {p.gamesPlayed === 0 && <p className="pv-hint">{t.meNoRounds}</p>}
       <div className="pv-grid">
         {cells.map(([label, value]) => <div key={label} className="pv-cell"><b>{value}</b><span>{label}</span></div>)}
@@ -126,7 +126,7 @@ function ProfileTab({ t, authToken }) {
             <div key={o.name} className="pv-line">
               <span className="pv-name">{o.name}</span>
               <span className="pv-sub">{o.games} {t.statsGamesSuffix}</span>
-              <span style={{ fontFamily: 'var(--mono)', color: signColor(o.myWins - o.theirWins) }}>{o.myWins}–{o.theirWins} {t.meH2H}</span>
+              <span style={{ fontFamily: 'var(--mono)', color: signColor(o.myWins - o.theirWins) }}>{t.meH2H} {o.myWins}–{o.theirWins}</span>
             </div>
           ))}
         </div>
@@ -139,7 +139,7 @@ function ProfileTab({ t, authToken }) {
             <div style={{ fontSize: 13 }}>{g.players.map((x, i) => (
               <span key={i} style={{ marginRight: 10, whiteSpace: 'nowrap', fontWeight: x.me ? 700 : 400, color: x.me ? 'var(--cream)' : 'var(--muted)' }}>{x.name} {signed(x.points)}</span>
             ))}</div>
-            <div className="pv-sub">{new Date(g.startedAt).toLocaleDateString()} · {g.rounds} {t.historyRounds} · {t.meLinkedBy} {g.recordedBy}</div>
+            <div className="pv-sub">{new Date(g.startedAt).toLocaleDateString(mjLocale())} · {g.rounds} {t.historyRounds} · {t.meLinkedBy} {g.recordedBy}</div>
           </div>
           <div style={{ fontFamily: 'var(--mono)', fontWeight: 700, color: signColor(g.points) }}>#{g.rank}</div>
         </div>
@@ -169,7 +169,7 @@ function InviteSheet({ t, invite, onClose }) {
   return (
     <div className="sheet-backdrop" style={{ zIndex: 450 }} onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="sheet">
-        <div className="sheet-header"><h2>{t.plInviteTitle} {invite.name}</h2><button className="close-btn" aria-label="Close" onClick={onClose}>×</button></div>
+        <div className="sheet-header"><h2>{t.plInviteTitle} {invite.name}</h2><button className="close-btn" aria-label={t.close} onClick={onClose}>×</button></div>
         <div className="sheet-body">
           <p className="pv-hint">{t.plInviteHint}</p>
           <QR url={url} />
@@ -206,7 +206,7 @@ function ClaimSheet({ t, token, authUser, authToken, onSignIn, onDone, onClose }
   return (
     <div className="sheet-backdrop" style={{ zIndex: 300 }}>
       <div className="sheet">
-        <div className="sheet-header"><h2>{t.claimTitle}</h2><button className="close-btn" aria-label="Close" onClick={onClose}>×</button></div>
+        <div className="sheet-header"><h2>{t.claimTitle}</h2><button className="close-btn" aria-label={t.close} onClick={onClose}>×</button></div>
         <div className="sheet-body" style={{ textAlign: 'center' }}>
           {!invite && !error && <Skeleton rows={2} />}
           {invite && (

@@ -14,9 +14,11 @@ const claimFromHash = () => window.location.hash.match(/^#claim\/([\w-]+)$/)?.[1
 
 function App() {
   const [lang, setLang] = useStateA(() => {
-    try { return localStorage.getItem(STORAGE_KEY + ':lang') || 'en'; } catch { return 'en'; }
+    try { return localStorage.getItem(STORAGE_KEY + ':lang') || (/^zh/i.test(navigator.language) ? 'zh' : 'en'); } catch { return 'en'; }
   });
   const t = window.I18N[lang];
+  window.MJ_LANG = lang;
+  useEffectA(() => { document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : 'en'; document.title = t.appName; }, [lang]);
 
   const [tweaks, setTweak] = useTweaks({ simpleMode: false });
 
@@ -501,7 +503,7 @@ function App() {
 
       <div className="bottomnav">
         <button className="nav-icon" title={t.review} onClick={() => setShowReview(true)}>☰</button>
-        {aiReady && <button className="nav-icon" title="Voice round" onClick={() => (authToken ? setShowVoice(true) : setShowAuth(true))} style={{ fontSize: 18 }}>🎙</button>}
+        {aiReady && <button className="nav-icon" title={t.vcTitle} aria-label={t.vcTitle} onClick={() => (authToken ? setShowVoice(true) : setShowAuth(true))} style={{ fontSize: 18 }}>🎙</button>}
         <button className="fab" onClick={() => { setVoicePrefill(null); setEditingIdx(null); setShowEntry(true); }}>
           <span aria-hidden="true">+</span>{t.recordRound}
         </button>
@@ -512,7 +514,7 @@ function App() {
       {showMore && (
         <div className="sheet-backdrop" onClick={e => { if (e.target === e.currentTarget) setShowMore(false); }}>
           <div className="sheet">
-            <div className="sheet-header"><h2>{t.more}</h2><button className="close-btn" aria-label="Close" onClick={() => setShowMore(false)}>×</button></div>
+            <div className="sheet-header"><h2>{t.more}</h2><button className="close-btn" aria-label={t.close} onClick={() => setShowMore(false)}>×</button></div>
             <div className="sheet-body" style={{ display: 'grid', gap: 10 }}>
               <button className="btn btn-secondary btn-block btn-lg" onClick={() => { setShowMore(false); setShowExport(true); }}>↗ {t.export}</button>
               <button className="btn btn-secondary btn-block btn-lg" onClick={() => { setShowMore(false); newSession(); }}>⟲ {t.newSession}</button>
@@ -840,7 +842,7 @@ function WatchView({ t, sessionId, lang, setLang, onBack }) {
   async function load() {
     try {
       const res = await fetch(`${API}/watch/${sessionId}`);
-      if (!res.ok) throw new Error((await res.json()).error || 'Not found');
+      if (!res.ok) throw new Error(mjError((await res.json()).error || 'Not found'));
       const data = await res.json();
       setSession(data.session);
       setLastUpdate(new Date());
@@ -857,7 +859,7 @@ function WatchView({ t, sessionId, lang, setLang, onBack }) {
         });
       }
     } catch (e) {
-      setError(e.message);
+      setError(e instanceof TypeError ? mjError('Network error') : e.message);
     }
   }
 
@@ -912,7 +914,7 @@ function WatchView({ t, sessionId, lang, setLang, onBack }) {
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <LangToggle lang={lang} setLang={setLang} />
-          {lastUpdate && <span style={{ fontSize: 10, color: 'var(--muted)' }}>{lastUpdate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>}
+          {lastUpdate && <span style={{ fontSize: 10, color: 'var(--muted)' }}>{lastUpdate.toLocaleTimeString(mjLocale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>}
           {onBack && <button onClick={onBack} style={{ background: 'transparent', border: '1px solid var(--felt-line)', color: 'var(--muted)', borderRadius: 16, padding: '4px 10px', fontSize: 12, cursor: 'pointer' }}>{t.watchBack}</button>}
 
         </div>
@@ -1215,7 +1217,7 @@ function LangToggle({ lang, setLang }) {
 
 function AuthButton({ authUser, onClick }) {
   return (
-    <button onClick={onClick} title={authUser ? authUser.name : 'Sign in'}
+    <button onClick={onClick} title={authUser ? authUser.name : window.I18N[window.MJ_LANG].authSignIn}
       style={{
         width: 30, height: 30, borderRadius: '50%',
         background: authUser ? 'var(--gold)' : 'var(--felt-2)',

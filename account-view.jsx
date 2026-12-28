@@ -7,7 +7,7 @@ function AccountView({ t, authToken, initialTab, onClose }) {
   return (
     <div className="sheet-backdrop" style={{ zIndex: 400 }} onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="sheet">
-        <div className="sheet-header"><h2>{tabs.find(([k]) => k === tab)[1]}</h2><button className="close-btn" aria-label="Close" onClick={onClose}>×</button></div>
+        <div className="sheet-header"><h2>{tabs.find(([k]) => k === tab)[1]}</h2><button className="close-btn" aria-label={t.close} onClick={onClose}>×</button></div>
         <div className="tabbar" role="tablist">{tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
         <div className="sheet-body">
           {tab === 'activity' && <ActivityTab t={t} authToken={authToken} />}
@@ -41,15 +41,15 @@ function ActivityTab({ t, authToken }) {
       <div className="chips">
         {[['', t.acAll], ['session', t.acGames], ['player', t.acPlayers], ['auth', t.acSignIn], ['apikey', t.acKeys]].map(([k, l]) =>
           <button key={k} className={filter === k ? 'active' : ''} aria-pressed={filter === k} onClick={() => setFilter(k)}>{l}</button>)}
-        <input type="date" aria-label="From" value={from} onChange={e => setFrom(e.target.value)} />
+        <input type="date" aria-label={t.acFrom} value={from} onChange={e => setFrom(e.target.value)} />
       </div>
       {error ? <LoadError t={t} message={error} onRetry={() => load()} /> : !data ? <Skeleton rows={4} /> : (
         <div>
           {data.entries.length === 0 && <p className="pv-hint">{t.acEmpty}</p>}
           {data.entries.map(e => (
             <div key={e.id} className="pv-row"><div>
-              <div style={{ fontSize: 14 }}>{e.summary}</div>
-              <div className="pv-sub">{new Date(e.createdAt).toLocaleString()}{e.actor ? ` · ${t.acBy} ${e.actor}` : ''}{e.actorType === 'api_key' ? ' (API)' : e.actorType === 'ai_agent' ? ' (AI)' : ''}</div>
+              <div style={{ fontSize: 14 }}>{mjActivity(e.summary)}</div>
+              <div className="pv-sub">{new Date(e.createdAt).toLocaleString(mjLocale())}{e.actor ? ` · ${t.acBy} ${e.actor}` : ''}{e.actorType === 'api_key' ? ' (API)' : e.actorType === 'ai_agent' ? ' (AI)' : ''}</div>
             </div></div>
           ))}
           {data.hasMore && <button className="btn btn-ghost btn-block" onClick={() => load(data.entries.at(-1).createdAt)}>{t.loadMore}</button>}
@@ -90,7 +90,7 @@ function KeysTab({ t, authToken }) {
       {!keys && !error && <Skeleton rows={2} />}
       {(keys || []).map(k => (
         <div key={k.id} className="pv-row">
-          <div><div className="pv-name">{k.name}</div><div className="pv-sub">{k.prefix}… · {k.scopes.join(' + ')} · {k.lastUsedAt ? `${t.keyUsed} ${new Date(k.lastUsedAt).toLocaleDateString()}` : t.keyNever}</div></div>
+          <div><div className="pv-name">{k.name}</div><div className="pv-sub">{k.prefix}… · {k.scopes.map(x => t['key_' + x]).join(' + ')} · {k.lastUsedAt ? `${t.keyUsed} ${new Date(k.lastUsedAt).toLocaleDateString(mjLocale())}` : t.keyNever}</div></div>
           <button className="pv-link" onClick={() => setRevoke(k)}>{t.keyRevoke}</button>
         </div>
       ))}
@@ -196,7 +196,7 @@ function AssistantSheet({ t, authToken, onClose }) {
   return (
     <div className="sheet-backdrop" style={{ zIndex: 420 }} onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="sheet">
-        <div className="sheet-header"><h2>{t.aiTitle}</h2><button className="close-btn" aria-label="Close" onClick={onClose}>×</button></div>
+        <div className="sheet-header"><h2>{t.aiTitle}</h2><button className="close-btn" aria-label={t.close} onClick={onClose}>×</button></div>
         <div className="sheet-body" aria-live="polite">
           <p className="pv-hint">{t.aiHint}</p>
           {messages.map((m, i) => <div key={i} className={'msg msg-' + m.role} style={m.error ? { color: 'var(--red)' } : null}>{m.content || '…'}</div>)}

@@ -9,7 +9,7 @@ function StatsView({ t, authToken, initialTab, notice, friends, reloadFriends, o
       <div className="sheet" onClick={e => e.stopPropagation()}>
         <div className="sheet-header">
           <h2>{t.statsTitle}</h2>
-          <button className="close-btn" aria-label="Close" onClick={onClose}>×</button>
+          <button className="close-btn" aria-label={t.close} onClick={onClose}>×</button>
         </div>
         <div className="tabbar" role="tablist">
           {tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={activeTab === k} className={activeTab === k ? 'active' : ''} onClick={() => setActiveTab(k)}>{l}{k === 'friends' && friends?.incoming.length > 0 && <span className="dot" />}</button>)}
@@ -156,9 +156,9 @@ function StatsTab({ t, authToken }) {
                 const winPct = total > 0 ? Math.round(rec.aWins / total * 100) : 50;
                 return (
                   <span key={opp} style={{ fontSize: 10, background: 'rgba(0,0,0,0.2)', border: '1px solid var(--felt-line)', borderRadius: 8, padding: '3px 8px', color: 'var(--muted)', display: 'flex', gap: 4, alignItems: 'center' }}>
-                    <span style={{ color: 'var(--cream-dim)' }}>vs {opp.split(' ')[0]}</span>
+                    <span style={{ color: 'var(--cream-dim)' }}>{t.stVs} {opp.split(' ')[0]}</span>
                     <span style={{ color: winPct >= 50 ? 'var(--green-pos)' : 'var(--red)', fontWeight: 600 }}>{winPct}%</span>
-                    <span style={{ opacity: 0.5 }}>({rec.sessions}g)</span>
+                    <span style={{ opacity: 0.5 }}>({rec.sessions}{t.stGames})</span>
                   </span>
                 );
               })}
@@ -183,7 +183,7 @@ function StatsTab({ t, authToken }) {
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                     background: result === 'W' ? 'var(--green-pos)' : result === 'L' ? 'var(--red)' : 'var(--felt-3)',
                     color: result === 'W' ? '#0a1f14' : result === 'L' ? '#1f0a0a' : 'var(--muted)',
-                  }}>{result}</span>
+                  }}>{result === 'W' ? t.stWin : result === 'L' ? t.stLoss : t.stTie}</span>
                 ))}
               </span>
             )}
@@ -290,7 +290,7 @@ function HistoryTab({ t, authToken }) {
                   {players.join(' · ') || '—'}
                 </div>
                 <div style={{ fontSize: 11, color: 'var(--muted)' }}>
-                  {date.toLocaleDateString()} {date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  {date.toLocaleDateString(mjLocale())} {date.toLocaleTimeString(mjLocale(), { hour: '2-digit', minute: '2-digit' })}
                   &nbsp;·&nbsp;{N === 3 ? t.threePlayer : t.fourPlayer}
                   &nbsp;·&nbsp;{rounds.length} {t.historyRounds}
                 </div>
@@ -325,7 +325,7 @@ function HistoryTab({ t, authToken }) {
                 <div style={{ borderTop: '1px solid var(--felt-line)', padding: '0 0 14px', overflowX: 'auto' }}>
                   {/* Per-session player analysis */}
                   <div style={{ margin: '16px 14px 0' }}>
-                    <div className="section-title" style={{ marginBottom: 10, fontSize: 11, letterSpacing: '0.08em' }}>SESSION ANALYSIS</div>
+                    <div className="section-title" style={{ marginBottom: 10, fontSize: 11, letterSpacing: '0.08em' }}>{t.hiAnalysis}</div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                       {sessionStats.map((s, rank) => (
                         <div key={s.name} style={{ background: 'var(--felt-3)', borderRadius: 10, padding: '10px 12px' }}>
@@ -443,7 +443,7 @@ function VersionList({ t, authToken, id, onReverted }) {
   const row = (v, label, action) => (
     <div key={label} style={{ background: 'var(--felt-3)', borderRadius: 8, padding: '10px 12px', marginBottom: 6 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><b style={{ fontSize: 13 }}>{label}</b>{action}</div>
-      <div className="pv-sub">{new Date(v.changedAt).toLocaleString()} · {v.rounds} {t.historyRounds}</div>
+      <div className="pv-sub">{new Date(v.changedAt).toLocaleString(mjLocale())} · {v.rounds} {t.historyRounds}</div>
       <div style={{ fontSize: 13, marginTop: 4 }}>{v.players.map((p, i) => {
         const changed = v !== data.current && (p !== data.current.players[i] || v.totals[i] !== data.current.totals[i]);
         return <span key={i} style={{ marginRight: 12, color: changed ? 'var(--gold)' : 'var(--cream-dim)', fontWeight: changed ? 700 : 400 }}>{p} {v.totals[i] > 0 ? '+' : ''}{v.totals[i]}</span>;

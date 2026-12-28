@@ -10,7 +10,7 @@ function ExportSheet({ t, settings, players, rounds, onClose }) {
   function buildText() {
     const lines = [];
     lines.push(`${t.appName} — ${N === 3 ? t.threePlayer : t.fourPlayer}`);
-    lines.push(new Date().toLocaleString());
+    lines.push(new Date().toLocaleString(mjLocale()));
     if (settings.sessionNotes) {
       lines.push("");
       lines.push(`📝 ${settings.sessionNotes}`);
@@ -117,12 +117,12 @@ function ExportSheet({ t, settings, players, rounds, onClose }) {
     ctx.font = 'bold 17px Georgia, serif';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillText('Mahjong Points', PAD + 52, 36);
+    ctx.fillText(t.appName, PAD + 52, 36);
 
     // Date + mode tagline
     ctx.fillStyle = 'rgba(255,255,255,0.42)';
     ctx.font = '12px Arial, sans-serif';
-    ctx.fillText(new Date().toLocaleString() + '   ·   ' + (N === 3 ? t.threePlayer : t.fourPlayer), PAD + 52, 55);
+    ctx.fillText(new Date().toLocaleString(mjLocale()) + '   ·   ' + (N === 3 ? t.threePlayer : t.fourPlayer), PAD + 52, 55);
 
     // Gold gradient divider
     const divGrad = ctx.createLinearGradient(PAD, 0, W - PAD, 0);
@@ -265,7 +265,7 @@ function ExportSheet({ t, settings, players, rounds, onClose }) {
     ctx.font = '10px Arial, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('Malaysian Mahjong · mahjongpoints.app', W / 2, totY + ROW_H + 16);
+    ctx.fillText(t.appTagline + ' · ' + window.location.host, W / 2, totY + ROW_H + 16);
 
     // Outer gold border
     const borderGrad = ctx.createLinearGradient(0, 0, W, H);
@@ -303,7 +303,7 @@ function ExportSheet({ t, settings, players, rounds, onClose }) {
               <div style={{ width: 32, height: 32, borderRadius: 6, background: 'linear-gradient(180deg, #f0e8d5, #ddd0b0)', color: 'var(--felt-1)', display: 'grid', placeItems: 'center', fontFamily: 'var(--serif)', fontWeight: 700, fontSize: 18, flexShrink: 0 }}>麻</div>
               <div>
                 <div style={{ fontFamily: 'var(--serif)', fontSize: 16, color: 'var(--gold)', fontWeight: 700 }}>{t.appName}</div>
-                <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 1 }}>{new Date().toLocaleString()} · {N === 3 ? t.threePlayer : t.fourPlayer}</div>
+                <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 1 }}>{new Date().toLocaleString(mjLocale())} · {N === 3 ? t.threePlayer : t.fourPlayer}</div>
               </div>
             </div>
             <table className="history-table" style={{ background: 'transparent' }}>

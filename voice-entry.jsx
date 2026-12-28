@@ -46,7 +46,7 @@ function VoiceEntry({ t, settings, players, dealerIdx, authToken, onParsed, onCl
       setErrMsg('');
       timerRef.current = setInterval(() => setSeconds(s => s + 1), 1000);
     } catch (e) {
-      setErrMsg('Microphone access denied — please allow mic permission.');
+      setErrMsg(t.vcMic);
     }
   }
 
@@ -62,7 +62,7 @@ function VoiceEntry({ t, settings, players, dealerIdx, authToken, onParsed, onCl
       const blob = new Blob(chunksRef.current, { type: mimeRef.current });
       await parseAudio(blob);
     } catch (e) {
-      setErrMsg(e.message || 'Processing failed.');
+      setErrMsg(e.name === 'TimeoutError' ? t.vcFailed : e.message || t.vcFailed);
       setPhase('error');
     }
   }
@@ -98,7 +98,7 @@ function VoiceEntry({ t, settings, players, dealerIdx, authToken, onParsed, onCl
     <div className="sheet-backdrop" style={{ zIndex: 200 }} onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="sheet" onClick={e => e.stopPropagation()}>
         <div className="sheet-header">
-          <h2>🎙 Voice Round</h2>
+          <h2>🎙 {t.vcTitle}</h2>
           <button className="close-btn" onClick={onClose}>×</button>
         </div>
         <div className="sheet-body">
@@ -112,61 +112,61 @@ function VoiceEntry({ t, settings, players, dealerIdx, authToken, onParsed, onCl
           {phase === 'idle' && (
             <div style={{ textAlign: 'center', padding: '24px 0' }}>
               <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 24, lineHeight: 1.8 }}>
-                Say who won, how many fans, and self-draw or discard.<br />
-                例：「Alice 赢了 8 番自摸，Bob 2 朵花」
+                {t.vcHint}<br />
+                {t.vcExample}
               </div>
               <button className="voice-mic-btn" onClick={startRecording}>🎙</button>
-              <div style={{ marginTop: 14, fontSize: 12, color: 'var(--muted)' }}>Tap to record</div>
+              <div style={{ marginTop: 14, fontSize: 12, color: 'var(--muted)' }}>{t.vcTapRec}</div>
             </div>
           )}
 
           {phase === 'recording' && (
             <div style={{ textAlign: 'center', padding: '24px 0' }}>
               <div style={{ fontSize: 13, color: 'var(--red)', fontWeight: 700, marginBottom: 16, letterSpacing: '0.06em' }}>
-                ● REC · {seconds}s
+                ● {t.vcRec} · {seconds}{t.vcSec}
               </div>
               <button className="voice-mic-btn recording" onClick={stopRecording}>⏹</button>
-              <div style={{ marginTop: 14, fontSize: 12, color: 'var(--muted)' }}>Tap to stop</div>
+              <div style={{ marginTop: 14, fontSize: 12, color: 'var(--muted)' }}>{t.vcTapStop}</div>
             </div>
           )}
 
           {phase === 'processing' && (
             <div style={{ textAlign: 'center', padding: '36px 0' }}>
               <div style={{ fontSize: 32, marginBottom: 14 }}>🎙→🧠</div>
-              <div style={{ fontSize: 14, color: 'var(--muted)' }}>Listening…</div>
+              <div style={{ fontSize: 14, color: 'var(--muted)' }}>{t.vcListening}</div>
             </div>
           )}
 
           {phase === 'review' && parsed && (
             <div>
-              <div style={{ fontSize: 10, color: 'var(--gold)', marginBottom: 18, textAlign: 'right', opacity: 0.8 }}>✦ AI suggestion</div>
+              <div style={{ fontSize: 10, color: 'var(--gold)', marginBottom: 18, textAlign: 'right', opacity: 0.8 }}>✦ {t.vcSuggestion}</div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 18 }}>
                 <div className="field-row">
-                  <div className="label">Winner</div>
+                  <div className="label">{t.winner}</div>
                   <div style={{ fontWeight: 600, color: parsed.winnerIdx != null ? 'var(--cream)' : 'var(--red)' }}>
-                    {parsed.winnerIdx != null ? `${players[parsed.winnerIdx]} (${seatLabels[parsed.winnerIdx]})` : '⚠ Not detected'}
+                    {parsed.winnerIdx != null ? `${players[parsed.winnerIdx]} (${seatLabels[parsed.winnerIdx]})` : '⚠ ' + t.vcMissing}
                   </div>
                 </div>
                 <div className="field-row">
-                  <div className="label">Fan</div>
+                  <div className="label">{t.fanCount}</div>
                   <div style={{ fontWeight: 700, fontFamily: 'var(--mono)', fontSize: 17, color: parsed.fan >= settings.maxFan ? 'var(--red)' : 'var(--gold)' }}>
                     {parsed.fan >= settings.maxFan ? `爆 (${parsed.fan})` : parsed.fan}
                   </div>
                 </div>
                 <div className="field-row">
-                  <div className="label">Outcome</div>
+                  <div className="label">{t.outcome}</div>
                   <div style={{ color: 'var(--cream)' }}>
-                    {parsed.outcome === 'self' ? t.selfDraw : parsed.outcome === 'draw' ? t.draw : t.discard}
+                    {parsed.outcome === 'self' ? t.selfDraw : parsed.outcome === 'draw' ? t.drawHand : t.discard}
                   </div>
                 </div>
                 {parsed.outcome === 'discard' && (
                   <div className="field-row">
-                    <div className="label">Discarder</div>
+                    <div className="label">{t.discarder}</div>
                     <div style={{ color: parsed.discarderIdx != null ? 'var(--cream)' : 'var(--red)' }}>
                       {parsed.discarderIdx != null
                         ? `${players[parsed.discarderIdx]} (${seatLabels[parsed.discarderIdx]})`
-                        : '⚠ Not detected'}
+                        : '⚠ ' + t.vcMissing}
                     </div>
                   </div>
                 )}
@@ -174,7 +174,7 @@ function VoiceEntry({ t, settings, players, dealerIdx, authToken, onParsed, onCl
 
               {hasAnyStat && (
                 <div>
-                  <div className="section-title" style={{ marginBottom: 10 }}>Detected bonuses</div>
+                  <div className="section-title" style={{ marginBottom: 10 }}>{t.bonuses}</div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                     {parsed.bonuses.map((b, i) => {
                       const bits = [];
@@ -195,7 +195,7 @@ function VoiceEntry({ t, settings, players, dealerIdx, authToken, onParsed, onCl
               )}
 
               <div style={{ marginTop: 14, fontSize: 12, color: 'var(--muted)', lineHeight: 1.5 }}>
-                You can adjust anything on the next screen before saving.
+                {t.vcAdjust}
               </div>
             </div>
           )}
@@ -204,9 +204,9 @@ function VoiceEntry({ t, settings, players, dealerIdx, authToken, onParsed, onCl
             <div style={{ textAlign: 'center', padding: '32px 0' }}>
               <div style={{ fontSize: 32, marginBottom: 12 }}>⚠️</div>
               <div style={{ fontSize: 13, color: 'var(--muted)', lineHeight: 1.6, padding: '0 16px' }}>
-                {errMsg || 'Something went wrong.'}
+                {errMsg || t.vcFailed}
               </div>
-              <button className="btn btn-secondary" style={{ marginTop: 20 }} onClick={retry}>Try again</button>
+              <button className="btn btn-secondary" style={{ marginTop: 20 }} onClick={retry}>{t.retry}</button>
             </div>
           )}
 
@@ -215,9 +215,9 @@ function VoiceEntry({ t, settings, players, dealerIdx, authToken, onParsed, onCl
         <div className="sheet-footer">
           {phase === 'review' && (
             <>
-              <button className="btn btn-secondary" onClick={retry}>Retry</button>
+              <button className="btn btn-secondary" onClick={retry}>{t.vcAgain}</button>
               <button className="btn btn-primary btn-block" onClick={() => onParsed(parsed)}>
-                Fill in details →
+                {t.vcFill} →
               </button>
             </>
           )}

@@ -100,7 +100,7 @@ function AddFriendSheet({ t, code, authUser, authToken, onSignIn, onClose }) {
   return (
     <div className="sheet-backdrop" style={{ zIndex: 300 }}>
       <div className="sheet">
-        <div className="sheet-header"><h2>{t.frAddTitle}</h2><button className="close-btn" aria-label="Close" onClick={onClose}>×</button></div>
+        <div className="sheet-header"><h2>{t.frAddTitle}</h2><button className="close-btn" aria-label={t.close} onClick={onClose}>×</button></div>
         <div className="sheet-body" style={{ textAlign: 'center' }}>
           {!name && !error && <Skeleton rows={2} />}
           {name && <div style={{ fontFamily: 'var(--serif)', fontSize: 32, color: 'var(--gold)', overflowWrap: 'anywhere' }}>{name}</div>}

@@ -1,14 +1,18 @@
 // One place for API calls: adds the token, reads errors, and reports an expired sign-in.
 window.mjApi = async function (path, { token, method = 'GET', body, signal } = {}) {
-  const res = await fetch('/api' + path, {
+  let res;
+  try { res = await fetch('/api' + path, {
     method, signal,
     headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: body ? JSON.stringify(body) : undefined,
-  });
+  }); } catch (e) {
+    if (e.name === 'AbortError' || e.name === 'TimeoutError') throw e;
+    throw new Error(window.mjError('Network error'));
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     if (res.status === 401 && token) window.dispatchEvent(new CustomEvent('mj-signed-out', { detail: { token } }));
-    throw Object.assign(new Error(data.error || `Error ${res.status}`), { status: res.status, code: data.code });
+    throw Object.assign(new Error(window.mjError(data.error || `Error ${res.status}`)), { status: res.status, code: data.code });
   }
   return data;
 };
