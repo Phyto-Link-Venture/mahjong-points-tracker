@@ -1,20 +1,12 @@
 const router = require('express').Router();
 const bcrypt = require('bcrypt');
-const jwt = require('jsonwebtoken');
 const { OAuth2Client } = require('google-auth-library');
 const { body, validationResult } = require('express-validator');
 
 const prisma = require('../db');
 const audit = require('../lib/audit');
+const { makeToken } = require('../lib/token');
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
-
-function makeToken(user) {
-  return jwt.sign(
-    { id: user.id, email: user.email, name: user.name },
-    process.env.JWT_SECRET,
-    { expiresIn: '30d' }
-  );
-}
 
 function safeUser(u) {
   return { id: u.id, email: u.email, name: u.name, createdAt: u.createdAt };

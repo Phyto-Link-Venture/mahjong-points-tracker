@@ -51,7 +51,7 @@ window.I18N = {
     home: "Game",
     export: "Export",
     newSession: "New session",
-    confirmReset: "Start a new session? Current rounds will be cleared.",
+    confirmReset: "Start a new game? This one is saved in your history.",
     // Round entry
     recordRound: "Record round",
     outcome: "Outcome",
@@ -155,7 +155,7 @@ window.I18N = {
     syncNow: "Sync to cloud",
     syncDone: "Synced ✓",
     syncError: "Sync failed — tap to retry",
-    syncLoginPrompt: "Sign in to save your session to the cloud",
+    syncLoginPrompt: "Not signed in: saved on this phone only. Sign in to back up",
     // Stats
     statsTitle: "Player stats",
     statsSessions: "sessions synced",
@@ -328,7 +328,7 @@ window.I18N = {
     home: "对局",
     export: "导出",
     newSession: "新对局",
-    confirmReset: "开始新对局？当前记录将清除。",
+    confirmReset: "开始新对局？本场会保存到记录中。",
     recordRound: "记录此局",
     outcome: "结果",
     selfDraw: "自摸",
@@ -426,7 +426,7 @@ window.I18N = {
     syncNow: "同步到云端",
     syncDone: "已同步 ✓",
     syncError: "同步失败，点击重试",
-    syncLoginPrompt: "登录后可将记录保存到云端",
+    syncLoginPrompt: "未登录，记录只在这台手机。点此登录保存",
     // Export
     exportImageSaved: "图片已保存！",
     // Stats

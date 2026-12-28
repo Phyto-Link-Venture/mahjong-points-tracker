@@ -213,3 +213,17 @@ test('sign-in attempts are limited', async () => {
   let last; for (let i = 0; i < 21; i++) last = await call('POST', '/auth/login', { body: { email: `Zw-${run}@example.com`, password: 'bad' } });
   assert.equal(last.status, 429);
 });
+
+test('sign-ins renew while in use and expire when not', async () => {
+  const jwt = require('jsonwebtoken');
+  const { exp, iat, ...user } = jwt.decode(zw);
+  assert.equal(exp - iat, 180 * 86400);
+  const now = Math.floor(Date.now() / 1000);
+  const get = token => fetch(`${base}/profile`, { headers: { Authorization: `Bearer ${token}` } });
+  assert.equal((await get(zw)).headers.get('x-renewed-token'), null);
+  const renewed = (await get(jwt.sign({ ...user, iat: now - 20 * 86400, exp: now + 10 * 86400 }, 'test-secret'))).headers.get('x-renewed-token');
+  assert.ok(jwt.verify(renewed, 'test-secret').exp > now + 179 * 86400);
+  const expired = await get(jwt.sign({ ...user, iat: now - 200 * 86400, exp: now - 1 }, 'test-secret'));
+  assert.equal(expired.status, 401);
+  assert.equal(expired.headers.get('x-renewed-token'), null);
+});

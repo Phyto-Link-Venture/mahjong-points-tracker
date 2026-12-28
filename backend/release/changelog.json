@@ -1,7 +1,30 @@
 {
-  "latest": "2.0.1",
+  "latest": "2.0.2",
   "minimumSupported": "1.0.0",
   "releases": [
+    {
+      "version": "2.0.2",
+      "date": "2026-12-28",
+      "title": "No more lost games",
+      "titleZh": "不再丢失对局",
+      "items": [
+        {
+          "type": "fix",
+          "text": "Games recorded after a long break are no longer lost. If your sign-in has expired, they wait on the phone and upload when you sign in.",
+          "textZh": "隔很久再用时，记录的对局不会再丢失：登录过期也会先保存在手机，登录后自动上传。"
+        },
+        {
+          "type": "improvement",
+          "text": "You stay signed in as long as you use the app at least once every 180 days.",
+          "textZh": "只要 180 天内用过一次，就会一直保持登录。"
+        },
+        {
+          "type": "improvement",
+          "text": "Failed saves retry by themselves when you reopen the app or the network returns, and the app shows how many games are waiting.",
+          "textZh": "保存失败时，重新打开应用或恢复网络后会自动重试，并显示待上传的场数。"
+        }
+      ]
+    },
     {
       "version": "2.0.1",
       "date": "2026-12-28",

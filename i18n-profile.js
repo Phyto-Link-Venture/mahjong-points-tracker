@@ -1,5 +1,6 @@
 // Strings for profiles, account, history versions and the assistant
 Object.assign(window.I18N.en, {
+  confirmResetEmpty: "Start a new game?", confirmResetSignedOut: "Start a new game? This one is kept on this phone and uploads when you sign in.", waitingUpload: "games waiting to upload", waitingSignIn: "sign in to save them",
   stVs: "vs", stGames: "g", stWin: "W", stLoss: "L", stTie: "–", vcExample: "e.g. “Ken won 8 fan self-draw, Mei has 2 flowers”", vcRec: "REC", vcSec: "s",
   close: "Close", acFrom: "From", hiAnalysis: "Session analysis", key_read: "read", key_write: "write",
   vcTitle: "Voice entry", vcHint: "Say who won, how many fan, and self-draw or discard.", vcTapRec: "Tap to record", vcTapStop: "Tap to stop", vcListening: "Listening…", vcSuggestion: "AI suggestion",
@@ -39,6 +40,7 @@ Object.assign(window.I18N.en, {
   aiTitle: "Ask about your stats", aiPh: "Who do I win against most?", aiSend: "Send", aiStop: "Stop", aiHint: "Answers use only your own records and can be wrong.", aiError: "The assistant is unavailable right now.",
 });
 Object.assign(window.I18N.zh, {
+  confirmResetEmpty: "开始新对局？", confirmResetSignedOut: "开始新对局？本场会先保存在这台手机，登录后自动上传。", waitingUpload: "场对局待上传", waitingSignIn: "登录后保存",
   stVs: "对", stGames: "场", stWin: "胜", stLoss: "负", stTie: "平", vcExample: "例：“阿明自摸 8 番，阿美有 2 朵花”", vcRec: "录音中", vcSec: " 秒",
   close: "关闭", acFrom: "起始日期", hiAnalysis: "本场分析", key_read: "读取", key_write: "修改",
   vcTitle: "语音录入", vcHint: "说出谁赢、几番，以及自摸或放炮。", vcTapRec: "点击开始录音", vcTapStop: "点击停止", vcListening: "正在识别…", vcSuggestion: "AI 建议",

@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const prisma = require('../db');
 const { wrap } = require('../lib/http');
+const { makeToken, needsRenewal } = require('../lib/token');
 
 const hashKey = key => crypto.createHash('sha256').update(key).digest('hex');
 
@@ -31,6 +32,11 @@ module.exports = wrap(async (req, res, next) => {
     req.user = jwt.verify(token, process.env.JWT_SECRET);
   } catch {
     return res.status(401).json({ error: 'Invalid or expired token' });
+  }
+  if (needsRenewal(req.user)) {
+    const user = await prisma.user.findUnique({ where: { id: req.user.id }, select: { id: true, email: true, name: true } });
+    if (!user) return res.status(401).json({ error: 'Invalid or expired token' });
+    res.set('X-Renewed-Token', makeToken(user));
   }
   next();
 });

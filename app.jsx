@@ -4,6 +4,7 @@ const { useState: useStateA, useEffect: useEffectA, useCallback: useCallbackA } 
 const STORAGE_KEY = 'mahjong-tracker-v1';
 const LAST_SETTINGS_KEY = 'mahjong-last-settings-v1';
 const AUTH_KEY = 'mahjong-auth-v1';
+const LAST_USER_KEY = 'mahjong-last-user';
 const API = '/api';
 
 // Check if opened as a spectator watch link
@@ -76,6 +77,7 @@ function App() {
   const [unseenNews, setUnseenNews] = useStateA(() => {
     try { return localStorage.getItem('mahjong-seen-version') !== window.APP_VERSION; } catch { return false; }
   });
+  const [waiting, setWaiting] = useStateA(() => mjOutbox.count());
   const syncJob = React.useRef({ running: false, again: false, savedId: null });
   const live = React.useRef({});
   live.current = { settings, players, rounds, backendSessionId, authToken, authUser, t };
@@ -91,11 +93,28 @@ function App() {
   useEffectA(() => {
     const onSignedOut = e => {
       if (e.detail.token !== live.current.authToken) return;
-      handleLogout(); setShowStats(false); setAccountTab(null); setShowAssistant(false);
+      const id = live.current.authUser?.id;
+      handleLogout();
+      try { if (id) localStorage.setItem(LAST_USER_KEY, id); } catch {}   // games played before signing back in are still theirs
+      setShowStats(false); setAccountTab(null); setShowAssistant(false);
       setAuthNotice(live.current.t.sessionExpired); setShowAuth(true);
     };
+    const onRenewed = e => {
+      if (e.detail.old !== live.current.authToken) return;
+      live.current.authToken = e.detail.token;
+      setAuthToken(e.detail.token);
+      try { localStorage.setItem(AUTH_KEY, JSON.stringify({ user: live.current.authUser, token: e.detail.token })); } catch {}
+    };
+    const onOutbox = () => setWaiting(mjOutbox.count());
     window.addEventListener('mj-signed-out', onSignedOut);
-    return () => window.removeEventListener('mj-signed-out', onSignedOut);
+    window.addEventListener('mj-renewed', onRenewed);
+    window.addEventListener('mj-outbox', onOutbox);
+    navigator.storage?.persist?.().catch(() => {});   // ask the phone not to clear saved games
+    return () => {
+      window.removeEventListener('mj-signed-out', onSignedOut);
+      window.removeEventListener('mj-renewed', onRenewed);
+      window.removeEventListener('mj-outbox', onOutbox);
+    };
   }, []);
 
   async function reloadFriends() {
@@ -107,13 +126,19 @@ function App() {
     reloadFriends().catch(() => {});
   }, [authToken]);
 
-  // Send games that were finished while offline
+  // Send waiting games, and the current one, on opening, on coming back to the app, and when the network returns.
+  // Leaving the app also saves at once, because a sleeping phone stops the 2-second timer.
   useEffectA(() => {
     if (!authToken || !authUser) return;
-    const drain = () => mjOutbox.drain(authUser.id, authToken).catch(() => {});
-    drain();
-    window.addEventListener('online', drain);
-    return () => window.removeEventListener('online', drain);
+    const send = () => {
+      mjOutbox.drain(authUser.id, live.current.authToken).catch(() => {});
+      const { saved } = syncJob.current, now = live.current;
+      if (now.rounds.length && (saved?.rounds !== now.rounds || saved?.settings !== now.settings)) syncSession();
+    };
+    mjOutbox.drain(authUser.id, authToken).catch(() => {});
+    window.addEventListener('online', send);
+    document.addEventListener('visibilitychange', send);
+    return () => { window.removeEventListener('online', send); document.removeEventListener('visibilitychange', send); };
   }, [authToken]);
 
   // Load session
@@ -183,6 +208,8 @@ function App() {
   }
 
   function handleLogin(user, token) {
+    mjOutbox.adopt(user.id);
+    try { localStorage.removeItem(LAST_USER_KEY); } catch {}
     setAuthUser(user);
     setAuthToken(token);
     setAuthNotice('');
@@ -192,7 +219,7 @@ function App() {
   function handleLogout() {
     setAuthUser(null);
     setAuthToken(null);
-    try { localStorage.removeItem(AUTH_KEY); } catch {}
+    try { localStorage.removeItem(AUTH_KEY); localStorage.removeItem(LAST_USER_KEY); } catch {}
   }
 
   function sessionBody({ settings, players, rounds, backendSessionId }) {
@@ -213,6 +240,7 @@ function App() {
         try {
           await mjApi('/sessions', { token: now.authToken, method: 'POST', body: sessionBody(now) });
           job.savedId = now.backendSessionId;
+          job.saved = { rounds: now.rounds, settings: now.settings };
           setSyncStatus('synced');
         } catch (e) {
           if (e.code === 'other_account') {   // someone else signed in on this phone: save as their own copy
@@ -239,9 +267,12 @@ function App() {
   // Leaving a game: hand it to the outbox so rounds from the last two seconds, or an offline game, are not lost
   function keepCurrentGame() {
     const now = live.current;
-    if (!now.authUser || !now.settings || now.rounds.length === 0) return;
-    mjOutbox.add(now.authUser.id, sessionBody(now));
-    mjOutbox.drain(now.authUser.id, now.authToken).catch(() => {});
+    if (!now.settings || now.rounds.length === 0) return true;
+    let owner = now.authUser?.id || null;
+    try { owner = owner || localStorage.getItem(LAST_USER_KEY); } catch {}
+    if (!mjOutbox.add(owner, sessionBody(now))) { setSyncStatus('error'); return false; }
+    if (now.authUser) mjOutbox.drain(now.authUser.id, now.authToken).catch(() => {});
+    return true;
   }
 
   async function toggleShare(enable) {
@@ -285,9 +316,9 @@ function App() {
 
   function newSession() {
     setConfirm({
-      msg: t.confirmReset,
+      msg: !rounds.length ? t.confirmResetEmpty : authUser ? t.confirmReset : t.confirmResetSignedOut,
       onYes: () => {
-        keepCurrentGame();
+        if (!keepCurrentGame()) return;
         setSettings(null); setPlayers([]); setRounds([]);
         setBackendSessionId(null); setSyncStatus(null); setSessionShared(false);
         setShowSummary(false);
@@ -299,7 +330,7 @@ function App() {
 
   function rematch() {
     // Same players + colors + settings, fresh rounds
-    keepCurrentGame();
+    if (!keepCurrentGame()) return;
     setRounds([]);
     setBackendSessionId(mjNewId());
     setSyncStatus(null);
@@ -385,6 +416,12 @@ function App() {
     </>
   );
 
+  const waitingBar = waiting > 0 && (
+    <button className="waiting-bar" onClick={() => (authUser ? mjOutbox.drain(authUser.id, authToken) : setShowAuth(true))}>
+      ☁ {waiting} {t.waitingUpload} · {authUser ? t.retry : t.waitingSignIn}
+    </button>
+  );
+
   // Watch mode — spectator view (URL hash or in-app join by code)
   if (WATCH_ID || watchingSessionId) {
     return <WatchView t={t} sessionId={WATCH_ID || watchingSessionId} lang={lang} setLang={setLang}
@@ -407,6 +444,7 @@ function App() {
             {topButtons}
           </div>
         </div>
+        {waitingBar}
         <div className="content">
           <Setup key={friends ? 'signed-in' : 'guest'} friends={friends} onAddFriend={() => openStats('friends')} t={t} lang={lang} onStart={startSession} initial={(() => { try { const s = localStorage.getItem(LAST_SETTINGS_KEY); return s ? JSON.parse(s) : null; } catch { return null; } })()} />
           <div style={{ textAlign: 'center', paddingBottom: 8 }}>
@@ -439,6 +477,7 @@ function App() {
           {topButtons}
         </div>
       </div>
+      {waitingBar}
       <div className="content">
         <Game
           t={t} settings={settings} players={players} rounds={rounds}
@@ -494,7 +533,7 @@ function App() {
         {!authUser && rounds.length > 0 && (
           <div style={{ textAlign: 'center', paddingBottom: 16 }}>
             <button onClick={() => setShowAuth(true)}
-              style={{ fontSize: 11, color: 'var(--muted)', background: 'transparent', border: 'none', cursor: 'pointer', textDecoration: 'underline' }}>
+              style={{ fontSize: 13, color: 'var(--gold)', background: 'transparent', border: 'none', cursor: 'pointer', textDecoration: 'underline', padding: 8 }}>
               {t.syncLoginPrompt}
             </button>
           </div>

@@ -1057,3 +1057,5 @@ input:focus { border-color: var(--gold); }
 
 /* Player names keep the spelling people typed */
 .history-table th, .bonus-table th { text-transform: none; }
+
+.waiting-bar { display: block; width: 100%; padding: 10px 16px; border: none; border-bottom: 1px solid var(--felt-line); background: rgba(200,168,75,0.15); color: var(--gold); font: 600 13px var(--sans); cursor: pointer; }
