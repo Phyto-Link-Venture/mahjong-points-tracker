@@ -1,12 +1,40 @@
+const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
+const prisma = require('../db');
+const { wrap } = require('../lib/http');
 
-module.exports = (req, res, next) => {
+const hashKey = key => crypto.createHash('sha256').update(key).digest('hex');
+
+// Accepts a sign-in token, or an API key ("mjk_...").
+// API keys need the "write" scope for anything except GET (MCP is read-only, so it is exempt).
+module.exports = wrap(async (req, res, next) => {
   const auth = req.headers.authorization;
   if (!auth?.startsWith('Bearer ')) return res.status(401).json({ error: 'Unauthorized' });
-  try {
-    req.user = jwt.verify(auth.slice(7), process.env.JWT_SECRET);
-    next();
-  } catch {
-    res.status(401).json({ error: 'Invalid or expired token' });
+  const token = auth.slice(7).trim();
+
+  if (token.startsWith('mjk_')) {
+    const key = await prisma.apiKey.findUnique({ where: { keyHash: hashKey(token) }, include: { user: true } });
+    if (!key || key.revokedAt || (key.expiresAt && key.expiresAt < new Date())) {
+      return res.status(401).json({ error: 'Invalid or expired API key' });
+    }
+    const needed = req.method === 'GET' || req.baseUrl.endsWith('/mcp') ? 'read' : 'write';
+    if (!key.scopes.includes(needed)) return res.status(403).json({ error: `API key lacks the "${needed}" scope` });
+    if (!key.lastUsedAt || Date.now() - key.lastUsedAt > 60000) {
+      await prisma.apiKey.update({ where: { id: key.id }, data: { lastUsedAt: new Date() } });
+    }
+    req.apiKey = key;
+    req.user = { id: key.user.id, email: key.user.email, name: key.user.name };
+    return next();
   }
-};
+
+  try {
+    req.user = jwt.verify(token, process.env.JWT_SECRET);
+  } catch {
+    return res.status(401).json({ error: 'Invalid or expired token' });
+  }
+  next();
+});
+module.exports.hashKey = hashKey;
+// For identity and key management: a leaked API key must not be able to mint keys or claim profiles.
+module.exports.humanOnly = (req, res, next) =>
+  (req.apiKey ? res.status(403).json({ error: 'Not available to API keys' }) : next());

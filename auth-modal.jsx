@@ -3,7 +3,7 @@ const { useState: useStateAuth, useEffect: useEffectAuth } = React;
 
 const API = '/api';
 
-function AuthModal({ t, onLogin, onLogout, authUser, onClose }) {
+function AuthModal({ t, onLogin, onLogout, authUser, notice, unseenNews, onOpen, onClose }) {
   const [tab, setTab] = useStateAuth(authUser ? 'profile' : 'login');
   const [name, setName] = useStateAuth('');
   const [email, setEmail] = useStateAuth('');
@@ -85,13 +85,17 @@ function AuthModal({ t, onLogin, onLogout, authUser, onClose }) {
                 <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>{authUser.email}</div>
               </div>
               <div style={{ display: 'flex', gap: 10, flexDirection: 'column' }}>
-                <button className="btn btn-primary btn-block" onClick={() => { onLogout(); onClose(); }}>
+                <button className="btn btn-primary btn-block" onClick={() => { onClose(); onOpen('me'); }}>{t.claimTitle}</button>
+                <button className="btn btn-secondary btn-block" onClick={() => { onClose(); onOpen('activity'); }}>{t.acActivity}</button>
+                <button className="btn btn-secondary btn-block" onClick={() => { onClose(); onOpen('keys'); }}>{t.acKeys}</button>
+                <button className="btn btn-ghost btn-block" onClick={() => { onLogout(); onClose(); }}>
                   {t.authSignOut}
                 </button>
               </div>
             </div>
           ) : (
             <div>
+              {notice && <div role="status" style={{ color: 'var(--gold)', fontSize: 13, marginBottom: 12 }}>{notice}</div>}
               {/* Tabs */}
               <div style={{ display: 'flex', gap: 0, marginBottom: 20, borderBottom: '1px solid var(--felt-line)' }}>
                 {[{ k: 'login', l: t.authSignIn }, { k: 'register', l: t.authRegister }].map(item => (
@@ -146,6 +150,10 @@ function AuthModal({ t, onLogin, onLogout, authUser, onClose }) {
               )}
             </div>
           )}
+          <div style={{ display: 'flex', justifyContent: 'center', gap: 20, marginTop: 18 }}>
+            <button className="pv-link" onClick={() => { onClose(); onOpen('news'); }}>{t.acNews}{unseenNews && <span className="dot" />}</button>
+            <button className="pv-link" onClick={() => { onClose(); onOpen('feedback'); }}>{t.feedbackBtn}</button>
+          </div>
         </div>
       </div>
     </div>

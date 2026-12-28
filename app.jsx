@@ -9,6 +9,8 @@ const API = '/api';
 // Check if opened as a spectator watch link
 const watchMatch = window.location.hash.match(/^#watch\/(.+)$/);
 const WATCH_ID = watchMatch ? watchMatch[1] : null;
+const addFromHash = () => window.location.hash.match(/^#add\/([A-Za-z0-9]{8})$/)?.[1] || null;
+const claimFromHash = () => window.location.hash.match(/^#claim\/([\w-]+)$/)?.[1] || null;
 
 function App() {
   const [lang, setLang] = useStateA(() => {
@@ -59,6 +61,58 @@ function App() {
   const [voicePrefill, setVoicePrefill] = useStateA(null);
   const [undoBuffer, setUndoBuffer] = useStateA(null); // { round, timer }
   const autoSyncTimer = React.useRef(null);
+  const [claimToken, setClaimToken] = useStateA(claimFromHash);
+  const [addCode, setAddCode] = useStateA(addFromHash);
+  const [friends, setFriends] = useStateA(null);
+  const [showMore, setShowMore] = useStateA(false);
+  const [statsTab, setStatsTab] = useStateA('me');
+  const [statsNotice, setStatsNotice] = useStateA('');
+  const [authNotice, setAuthNotice] = useStateA('');
+  const [accountTab, setAccountTab] = useStateA(null);
+  const [showAssistant, setShowAssistant] = useStateA(false);
+  const [aiReady, setAiReady] = useStateA(false);
+  const [unseenNews, setUnseenNews] = useStateA(() => {
+    try { return localStorage.getItem('mahjong-seen-version') !== window.APP_VERSION; } catch { return false; }
+  });
+  const syncJob = React.useRef({ running: false, again: false, savedId: null });
+  const live = React.useRef({});
+  live.current = { settings, players, rounds, backendSessionId, authToken, authUser, t };
+
+  useEffectA(() => {
+    const onHash = () => { setClaimToken(claimFromHash()); setAddCode(addFromHash()); };
+    window.addEventListener('hashchange', onHash);
+    mjApi('/ai/status').then(r => setAiReady(r.ready)).catch(() => {});
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+
+  // A 401 from any call means the 30-day sign-in ran out
+  useEffectA(() => {
+    const onSignedOut = e => {
+      if (e.detail.token !== live.current.authToken) return;
+      handleLogout(); setShowStats(false); setAccountTab(null); setShowAssistant(false);
+      setAuthNotice(live.current.t.sessionExpired); setShowAuth(true);
+    };
+    window.addEventListener('mj-signed-out', onSignedOut);
+    return () => window.removeEventListener('mj-signed-out', onSignedOut);
+  }, []);
+
+  async function reloadFriends() {
+    if (!live.current.authToken) return;
+    setFriends(await mjApi('/friends', { token: live.current.authToken }));
+  }
+  useEffectA(() => {
+    if (!authToken) { setFriends(null); return; }
+    reloadFriends().catch(() => {});
+  }, [authToken]);
+
+  // Send games that were finished while offline
+  useEffectA(() => {
+    if (!authToken || !authUser) return;
+    const drain = () => mjOutbox.drain(authUser.id, authToken).catch(() => {});
+    drain();
+    window.addEventListener('online', drain);
+    return () => window.removeEventListener('online', drain);
+  }, [authToken]);
 
   // Load session
   useEffectA(() => {
@@ -70,7 +124,7 @@ function App() {
           setSettings(data.settings);
           setPlayers(data.players);
           setRounds(data.rounds || []);
-          setBackendSessionId(data.backendSessionId || null);
+          setBackendSessionId(data.backendSessionId || mjNewId());
           setSessionShared(data.settings?.shared || false);
           setView('game');
         }
@@ -93,13 +147,13 @@ function App() {
     if (syncStatus === 'synced') setSyncStatus(null);
   }, [rounds]);
 
-  // Auto-sync: trigger 2s after rounds change if logged in
+  // Auto-sync 2s after a change. An emptied game still syncs if the server already has it.
   useEffectA(() => {
-    if (!authToken || !settings || rounds.length === 0) return;
-    if (autoSyncTimer.current) clearTimeout(autoSyncTimer.current);
-    autoSyncTimer.current = setTimeout(() => { syncSession(); }, 2000);
+    if (!authToken || !settings) return;
+    if (rounds.length === 0 && syncJob.current.savedId !== backendSessionId) return;
+    autoSyncTimer.current = setTimeout(syncSession, 2000);
     return () => clearTimeout(autoSyncTimer.current);
-  }, [rounds]);
+  }, [rounds, settings, authToken]);
 
   function dismissOnboarding() {
     setShowOnboarding(false);
@@ -129,6 +183,7 @@ function App() {
   function handleLogin(user, token) {
     setAuthUser(user);
     setAuthToken(token);
+    setAuthNotice('');
     try { localStorage.setItem(AUTH_KEY, JSON.stringify({ user, token })); } catch {}
   }
 
@@ -138,50 +193,63 @@ function App() {
     try { localStorage.removeItem(AUTH_KEY); } catch {}
   }
 
+  function sessionBody({ settings, players, rounds, backendSessionId }) {
+    return { id: backendSessionId, mode: settings.mode, settings, players, rounds, startedAt: settings.startedAt || rounds[0]?.ts || Date.now() };
+  }
+
+  // One request at a time, always with the latest state, so a slow reply can never overwrite newer rounds
   async function syncSession() {
-    if (!authToken || !settings) return;
+    const job = syncJob.current;
+    if (job.running) { job.again = true; return; }
+    job.running = true;
     setSyncing(true); setSyncStatus(null);
     try {
-      const res = await fetch(`${API}/sessions`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
-        body: JSON.stringify({
-          id: backendSessionId,
-          mode: settings.mode,
-          settings,
-          players,
-          rounds,
-          startedAt: rounds[0]?.ts || Date.now(),
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Sync failed');
-      setBackendSessionId(data.session.id);
-      setSyncStatus('synced');
-    } catch {
-      setSyncStatus('error');
+      do {
+        job.again = false;
+        const now = live.current;
+        if (!now.authToken || !now.settings) break;
+        try {
+          await mjApi('/sessions', { token: now.authToken, method: 'POST', body: sessionBody(now) });
+          job.savedId = now.backendSessionId;
+          setSyncStatus('synced');
+        } catch (e) {
+          if (e.code === 'other_account') {   // someone else signed in on this phone: save as their own copy
+            const id = mjNewId();
+            live.current.backendSessionId = id; setBackendSessionId(id);
+            job.again = true;
+          } else {
+            setSyncStatus(e.code === 'deleted' ? 'deleted' : 'error');
+          }
+        }
+      } while (job.again);
     } finally {
+      job.running = false;
       setSyncing(false);
     }
+  }
+
+  function saveAgain() {
+    const id = mjNewId();
+    live.current.backendSessionId = id; setBackendSessionId(id);
+    syncSession();
+  }
+
+  // Leaving a game: hand it to the outbox so rounds from the last two seconds, or an offline game, are not lost
+  function keepCurrentGame() {
+    const now = live.current;
+    if (!now.authUser || !now.settings || now.rounds.length === 0) return;
+    mjOutbox.add(now.authUser.id, sessionBody(now));
+    mjOutbox.drain(now.authUser.id, now.authToken).catch(() => {});
   }
 
   async function toggleShare(enable) {
     if (!authToken || !backendSessionId) return;
     try {
-      const res = await fetch(`${API}/sessions/${backendSessionId}/share`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
-        body: JSON.stringify({ shared: enable }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setSessionShared(enable);
-        setSettings(prev => ({
-          ...prev, shared: enable,
-          ...(data.watchCode ? { watchCode: data.watchCode } : {}),
-        }));
-      }
-    } catch {}
+      await syncSession();   // the game must exist on the server first
+      const data = await mjApi(`/sessions/${live.current.backendSessionId}/share`, { token: authToken, method: 'PATCH', body: { shared: enable } });
+      setSessionShared(enable);
+      setSettings(prev => ({ ...prev, shared: enable, ...(data.watchCode ? { watchCode: data.watchCode } : {}) }));
+    } catch { setSyncStatus('error'); }
   }
 
   function updateSessionNotes(notes) {
@@ -192,6 +260,7 @@ function App() {
     const newSettings = {
       mode: cfg.mode,
       playerColors: cfg.playerColors || MJ.PLAYER_COLORS.slice(0, cfg.mode),
+      playerIds: cfg.playerIds,
       minFan: cfg.minFan, maxFan: cfg.maxFan,
       basePoint: cfg.basePoint,
       pairwiseLoser: cfg.pairwiseLoser,
@@ -206,7 +275,7 @@ function App() {
     setSettings(newSettings);
     setPlayers(cfg.names);
     setRounds([]);
-    setBackendSessionId(null);
+    setBackendSessionId(mjNewId());
     setSyncStatus(null);
     setSessionShared(false);
     setView('game');
@@ -216,6 +285,7 @@ function App() {
     setConfirm({
       msg: t.confirmReset,
       onYes: () => {
+        keepCurrentGame();
         setSettings(null); setPlayers([]); setRounds([]);
         setBackendSessionId(null); setSyncStatus(null); setSessionShared(false);
         setShowSummary(false);
@@ -227,16 +297,18 @@ function App() {
 
   function rematch() {
     // Same players + colors + settings, fresh rounds
+    keepCurrentGame();
     setRounds([]);
-    setBackendSessionId(null);
+    setBackendSessionId(mjNewId());
     setSyncStatus(null);
     setSessionShared(false);
     setShowSummary(false);
-    setSettings(prev => ({ ...prev, startedAt: Date.now(), shared: false, watchCode: undefined }));
+    setSettings(prev => ({ ...prev, startedAt: Date.now(), shared: false, watchCode: undefined, sessionNotes: undefined }));
   }
 
   function saveRound(r) {
-    const stamped = { ...r, id: editingIdx != null ? rounds[editingIdx].id : 'r' + Date.now(), ts: Date.now() };
+    const edited = editingIdx != null ? rounds[editingIdx] : null;
+    const stamped = { ...r, id: edited ? edited.id : 'r' + Date.now(), ts: edited?.ts || Date.now() };
     if (editingIdx != null) {
       const next = [...rounds]; next[editingIdx] = { ...next[editingIdx], ...stamped }; setRounds(next);
     } else {
@@ -269,6 +341,48 @@ function App() {
     });
   }
 
+  function openFrom(tab) {
+    if (tab === 'me') { setStatsTab('me'); setStatsNotice(''); setShowStats(true); }
+    else if (tab === 'feedback') setShowFeedback(true);
+    else { if (tab === 'news') setUnseenNews(false); setAccountTab(tab); }
+  }
+  function closeClaim() {
+    history.replaceState(null, '', window.location.pathname);
+    setClaimToken(null); setAddCode(null);
+  }
+  const openStats = tab => { setStatsTab(tab); setStatsNotice(''); setShowStats(true); };
+  const topButtons = (
+    <>
+      {authUser && (
+        <button className="icon-btn" title={t.statsTitle} aria-label={t.statsTitle} onClick={() => openStats(friends?.incoming.length ? 'friends' : 'me')}>
+          📊{friends?.incoming.length > 0 && <span className="dot" />}
+        </button>
+      )}
+      {authUser && aiReady && <button className="icon-btn" title={t.aiTitle} aria-label={t.aiTitle} onClick={() => setShowAssistant(true)}>✦</button>}
+      <span style={{ position: 'relative' }}><AuthButton authUser={authUser} onClick={() => setShowAuth(true)} />{unseenNews && <span className="dot" />}</span>
+    </>
+  );
+  const overlays = (
+    <>
+      {claimToken && (
+        <ClaimSheet t={t} token={claimToken} authUser={authUser} authToken={authToken}
+          onSignIn={() => setShowAuth(true)} onClose={closeClaim}
+          onDone={() => { closeClaim(); reloadFriends().catch(() => {}); setStatsTab('me'); setStatsNotice(t.claimDone); setShowStats(true); }} />
+      )}
+      {addCode && !claimToken && <AddFriendSheet t={t} code={addCode} authUser={authUser} authToken={authToken} onSignIn={() => setShowAuth(true)} onClose={() => { closeClaim(); reloadFriends().catch(() => {}); }} />}
+      {showStats && authToken && <StatsView friends={friends} reloadFriends={reloadFriends} t={t} authToken={authToken} initialTab={statsTab} notice={statsNotice} onClose={() => setShowStats(false)} />}
+      {accountTab && <AccountView t={t} authToken={authToken} initialTab={accountTab} onClose={() => setAccountTab(null)} />}
+      {showAssistant && authToken && <AssistantSheet t={t} authToken={authToken} onClose={() => setShowAssistant(false)} />}
+      {showAuth && <AuthModal t={t} authUser={authUser} notice={authNotice} unseenNews={unseenNews} onOpen={openFrom} onLogin={handleLogin} onLogout={handleLogout} onClose={() => { setShowAuth(false); setAuthNotice(''); }} />}
+      {showFeedback && <FeedbackSheet t={t} authToken={authToken} onClose={() => setShowFeedback(false)} />}
+      {showJoin && <JoinSheet t={t} onJoin={id => { setWatchingSessionId(id); setShowJoin(false); }} onClose={() => setShowJoin(false)} />}
+      {!claimToken && !addCode && showOnboarding && <OnboardingModal t={t} onDone={dismissOnboarding} />}
+      {!claimToken && !addCode && <IOSInstallBanner t={t} />}
+      {!claimToken && !addCode && showAndroidBanner && <AndroidInstallBanner t={t} prompt={androidPrompt} onDismiss={dismissAndroidBanner} />}
+      <VersionGate t={t} />
+    </>
+  );
+
   // Watch mode — spectator view (URL hash or in-app join by code)
   if (WATCH_ID || watchingSessionId) {
     return <WatchView t={t} sessionId={WATCH_ID || watchingSessionId} lang={lang} setLang={setLang}
@@ -288,15 +402,11 @@ function App() {
           </div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <LangToggle lang={lang} setLang={setLang} />
-            <button onClick={() => setShowFeedback(true)} title={t.feedbackBtn}
-              style={{ background: 'transparent', border: 'none', color: 'var(--muted)', fontSize: 16, cursor: 'pointer', padding: '4px 6px' }}>
-              💬
-            </button>
-            <AuthButton authUser={authUser} onClick={() => setShowAuth(true)} />
+            {topButtons}
           </div>
         </div>
         <div className="content">
-          <Setup t={t} lang={lang} onStart={startSession} initial={(() => { try { const s = localStorage.getItem(LAST_SETTINGS_KEY); return s ? JSON.parse(s) : null; } catch { return null; } })()} />
+          <Setup key={friends ? 'signed-in' : 'guest'} friends={friends} onAddFriend={() => openStats('friends')} t={t} lang={lang} onStart={startSession} initial={(() => { try { const s = localStorage.getItem(LAST_SETTINGS_KEY); return s ? JSON.parse(s) : null; } catch { return null; } })()} />
           <div style={{ textAlign: 'center', paddingBottom: 8 }}>
             <button onClick={() => setShowJoin(true)}
               style={{ background: 'transparent', border: '1px solid var(--felt-line)', color: 'var(--muted)', borderRadius: 20, padding: '8px 20px', fontSize: 13, cursor: 'pointer' }}>
@@ -304,12 +414,7 @@ function App() {
             </button>
           </div>
         </div>
-        {showAuth && <AuthModal t={t} authUser={authUser} onLogin={handleLogin} onLogout={handleLogout} onClose={() => setShowAuth(false)} />}
-        {showJoin && <JoinSheet t={t} onJoin={id => { setWatchingSessionId(id); setShowJoin(false); }} onClose={() => setShowJoin(false)} />}
-        {showFeedback && <FeedbackSheet t={t} authToken={authToken} onClose={() => setShowFeedback(false)} />}
-        {showOnboarding && <OnboardingModal t={t} onDone={dismissOnboarding} />}
-        <IOSInstallBanner t={t} />
-        {showAndroidBanner && <AndroidInstallBanner t={t} prompt={androidPrompt} onDismiss={dismissAndroidBanner} />}
+        {overlays}
       </div>
     );
   }
@@ -324,22 +429,12 @@ function App() {
           <div className="brand-mark">麻</div>
           <div>
             <div className="brand-name">{t.appName}</div>
-            <div className="brand-tag">{settings.mode === 3 ? t.threePlayer : t.fourPlayer} · {tweaks.simpleMode ? 'simple' : 'fan'}{settings.dealerHold ? ' · hold' : ''}</div>
+            <div className="brand-tag">{settings.mode === 3 ? t.threePlayer : t.fourPlayer} · {tweaks.simpleMode ? t.modeSimple : t.modeFan}{settings.dealerHold ? ` · ${t.modeHold}` : ''}</div>
           </div>
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <LangToggle lang={lang} setLang={setLang} />
-          {authUser && (
-            <button onClick={() => setShowStats(true)} title={t.statsTitle}
-              style={{ background: 'transparent', border: 'none', color: 'var(--gold)', fontSize: 16, cursor: 'pointer', padding: '4px 6px' }}>
-              📊
-            </button>
-          )}
-          <button onClick={() => setShowFeedback(true)} title={t.feedbackBtn}
-            style={{ background: 'transparent', border: 'none', color: 'var(--muted)', fontSize: 16, cursor: 'pointer', padding: '4px 6px' }}>
-            💬
-          </button>
-          <AuthButton authUser={authUser} onClick={() => setShowAuth(true)} />
+          {topButtons}
         </div>
       </div>
       <div className="content">
@@ -385,6 +480,10 @@ function App() {
               <button onClick={syncSession} style={{ fontSize: 11, color: 'var(--red)', background: 'transparent', border: 'none', cursor: 'pointer' }}>
                 {t.syncError}
               </button>
+            ) : syncStatus === 'deleted' ? (
+              <button onClick={saveAgain} style={{ fontSize: 12, color: 'var(--gold)', background: 'transparent', border: 'none', cursor: 'pointer', textDecoration: 'underline' }}>
+                {t.syncDeleted}
+              </button>
             ) : syncStatus === 'synced' ? (
               <span style={{ fontSize: 11, color: 'var(--gold)', opacity: 0.7 }}>☁ {t.syncDone}</span>
             ) : null}
@@ -402,15 +501,25 @@ function App() {
 
       <div className="bottomnav">
         <button className="nav-icon" title={t.review} onClick={() => setShowReview(true)}>☰</button>
-        <button className="nav-icon" title="Voice round" onClick={() => setShowVoice(true)} style={{ fontSize: 18 }}>🎙</button>
+        {aiReady && <button className="nav-icon" title="Voice round" onClick={() => (authToken ? setShowVoice(true) : setShowAuth(true))} style={{ fontSize: 18 }}>🎙</button>}
         <button className="fab" onClick={() => { setVoicePrefill(null); setEditingIdx(null); setShowEntry(true); }}>
-          + {t.recordRound}
+          <span aria-hidden="true">+</span>{t.recordRound}
         </button>
         <button className="nav-icon" title={t.fanCounterBtn} onClick={() => setShowFanCounter(true)} style={{ fontSize: 14, fontFamily: 'var(--serif)' }}>番</button>
-        <button className="nav-icon" title={t.export} onClick={() => setShowExport(true)}>↗</button>
-        <button className="nav-icon" title={t.newSession} onClick={newSession}>⟲</button>
+        <button className="nav-icon" title={t.more} aria-label={t.more} onClick={() => setShowMore(true)}>⋯</button>
       </div>
 
+      {showMore && (
+        <div className="sheet-backdrop" onClick={e => { if (e.target === e.currentTarget) setShowMore(false); }}>
+          <div className="sheet">
+            <div className="sheet-header"><h2>{t.more}</h2><button className="close-btn" aria-label="Close" onClick={() => setShowMore(false)}>×</button></div>
+            <div className="sheet-body" style={{ display: 'grid', gap: 10 }}>
+              <button className="btn btn-secondary btn-block btn-lg" onClick={() => { setShowMore(false); setShowExport(true); }}>↗ {t.export}</button>
+              <button className="btn btn-secondary btn-block btn-lg" onClick={() => { setShowMore(false); newSession(); }}>⟲ {t.newSession}</button>
+            </div>
+          </div>
+        </div>
+      )}
       {showEntry && (
         <RoundEntry
           t={t} settings={settings} players={players}
@@ -456,13 +565,6 @@ function App() {
           onClose={() => setSessionNotesOpen(false)}
         />
       )}
-      {showAuth && (
-        <AuthModal t={t} authUser={authUser} onLogin={handleLogin} onLogout={handleLogout} onClose={() => setShowAuth(false)} />
-      )}
-      {showStats && authToken && (
-        <StatsView t={t} authToken={authToken} onClose={() => setShowStats(false)} />
-      )}
-      {showFeedback && <FeedbackSheet t={t} authToken={authToken} onClose={() => setShowFeedback(false)} />}
       {showVoice && (
         <VoiceEntry
           t={t} settings={settings} players={players} dealerIdx={dealerIdx}
@@ -497,16 +599,13 @@ function App() {
         <SummarySheet t={t} settings={settings} players={players} rounds={rounds}
           onRematch={rematch} onClose={() => setShowSummary(false)} />
       )}
-      {showJoin && <JoinSheet t={t} onJoin={id => { setWatchingSessionId(id); setShowJoin(false); }} onClose={() => setShowJoin(false)} />}
       {undoBuffer && (
         <div className="undo-bar">
           <span>{t.undoRoundAdded}</span>
           <button onClick={undoLastRound}>{t.undo}</button>
         </div>
       )}
-      {showOnboarding && <OnboardingModal t={t} onDone={dismissOnboarding} />}
-      <IOSInstallBanner t={t} />
-      {showAndroidBanner && <AndroidInstallBanner t={t} prompt={androidPrompt} onDismiss={dismissAndroidBanner} />}
+      {overlays}
     </div>
   );
 }

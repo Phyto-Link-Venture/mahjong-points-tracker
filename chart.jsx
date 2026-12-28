@@ -13,7 +13,9 @@ function ScoreChart({ players, rounds, settings, playerColors }) {
     players.forEach((_, i) => series[i].push(acc[i]));
   });
 
-  const W = 340, H = 140, PAD_L = 36, PAD_R = 48, PAD_T = 12, PAD_B = 20;
+  const MAX_NAME = 9;
+  const units = name => [...name].slice(0, MAX_NAME).reduce((n, c) => n + (c.charCodeAt(0) > 0x2e80 ? 1.8 : 1), 0);
+  const W = 340, H = 160, PAD_L = 32, PAD_R = 14 + 6.2 * Math.max(...players.map(units)), PAD_T = 12, PAD_B = 20;
   const plotW = W - PAD_L - PAD_R;
   const plotH = H - PAD_T - PAD_B;
 
@@ -30,15 +32,23 @@ function ScoreChart({ players, rounds, settings, playerColors }) {
 
   const zeroY = PAD_T + (1 - zeroFrac) * plotH;
 
-  // Y axis labels (3-4 ticks)
-  const tickCount = 4;
-  const ticks = Array.from({ length: tickCount }, (_, i) => {
-    const v = yMin + (yMax - yMin) * (i / (tickCount - 1));
-    return Math.round(v);
-  });
+  // Round-number ticks that always include zero
+  const rough = span / 4, mag = 10 ** Math.floor(Math.log10(rough));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(v => v >= rough && Number.isInteger(v)) || 1;
+  const ticks = [];
+  for (let v = Math.ceil(yMin / step) * step; v <= yMax; v += step) ticks.push(v);
 
-  // Name initials for end labels
-  function initials(name) { return name.slice(0, 2); }
+  const short = name => ([...name].length > MAX_NAME ? [...name].slice(0, MAX_NAME - 1).join('') + '…' : name);
+  // Spread the end labels so close scores do not print on top of each other
+  const GAP = 12;
+  const order = series.map((pts, i) => ({ i, y: py(pts[pts.length - 1]) })).sort((p, q) => p.y - q.y);
+  order.forEach((l, k) => { if (k) l.y = Math.max(l.y, order[k - 1].y + GAP); });
+  const overflow = order[order.length - 1].y - (PAD_T + plotH);
+  if (overflow > 0) {
+    order[order.length - 1].y -= overflow;
+    for (let k = order.length - 2; k >= 0; k--) order[k].y = Math.min(order[k].y, order[k + 1].y - GAP);
+  }
+  const labelY = Object.fromEntries(order.map(l => [l.i, l.y]));
 
   return (
     <div className="chart-wrap">
@@ -52,8 +62,8 @@ function ScoreChart({ players, rounds, settings, playerColors }) {
           const y = py(v);
           return (
             <g key={i}>
-              <text x={PAD_L - 4} y={y + 4} textAnchor="end" fontSize={8}
-                fill="rgba(255,255,255,0.3)" fontFamily="monospace">
+              <text x={PAD_L - 4} y={y + 4} textAnchor="end" fontSize={10}
+                fill="var(--muted)" fontFamily="monospace">
                 {v > 0 ? '+' : ''}{v}
               </text>
             </g>
@@ -65,7 +75,6 @@ function ScoreChart({ players, rounds, settings, playerColors }) {
           const points = pts.map((v, xi) => `${px(xi)},${py(v)}`).join(' ');
           const lastX = px(pts.length - 1);
           const lastY = py(pts[pts.length - 1]);
-          const lastVal = pts[pts.length - 1];
           return (
             <g key={pi}>
               <polyline points={points} fill="none" stroke={colors[pi]}
@@ -73,17 +82,17 @@ function ScoreChart({ players, rounds, settings, playerColors }) {
               {/* End dot */}
               <circle cx={lastX} cy={lastY} r={3} fill={colors[pi]} />
               {/* Name + value label */}
-              <text x={lastX + 5} y={lastY + 4} fontSize={9} fill={colors[pi]}
+              <text x={lastX + 5} y={labelY[pi] + 3.5} fontSize={10} fill={colors[pi]}
                 fontFamily="monospace" fontWeight="700">
-                {initials(players[pi])}
+                {short(players[pi])}
               </text>
             </g>
           );
         })}
 
         {/* X axis round numbers — just first and last */}
-        <text x={PAD_L} y={H - 4} textAnchor="middle" fontSize={8} fill="rgba(255,255,255,0.25)">1</text>
-        <text x={PAD_L + plotW} y={H - 4} textAnchor="middle" fontSize={8} fill="rgba(255,255,255,0.25)">
+        <text x={PAD_L} y={H - 4} textAnchor="middle" fontSize={10} fill="var(--muted)">0</text>
+        <text x={PAD_L + plotW} y={H - 4} textAnchor="middle" fontSize={10} fill="var(--muted)">
           {rounds.length}
         </text>
       </svg>

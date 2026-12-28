@@ -1,15 +1,6 @@
-// Voice round entry — Gemini API handles audio STT + AI parse in one step
+// Voice round entry — the server sends the audio to Gemini and returns a checked result
 const { useState: useStateVE, useEffect: useEffectVE, useRef: useRefVE } = React;
 
-const GEMINI_MODEL = 'gemini-2.0-flash';
-const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
-
-function toRoundEntryBonuses(aiBonuses, N) {
-  return Array(N).fill(null).map((_, i) => {
-    const b = (aiBonuses || []).find(x => x.playerIdx === i) || {};
-    return { flowers: b.flowers || 0, flies: b.flies || 0, openKongs: b.openKongs || 0, closedKongs: b.closedKongs || 0, fedKongFeeders: {} };
-  });
-}
 
 function VoiceEntry({ t, settings, players, dealerIdx, authToken, onParsed, onClose }) {
   // phases: idle | recording | processing | review | error
@@ -69,81 +60,25 @@ function VoiceEntry({ t, settings, players, dealerIdx, authToken, onParsed, onCl
   async function handleRecordingStop() {
     try {
       const blob = new Blob(chunksRef.current, { type: mimeRef.current });
-      await parseWithGemini(blob);
+      await parseAudio(blob);
     } catch (e) {
       setErrMsg(e.message || 'Processing failed.');
       setPhase('error');
     }
   }
 
-  async function parseWithGemini(audioBlob) {
-    const apiKey = window.MAHJONG_CONFIG?.geminiApiKey;
-    if (!apiKey) throw new Error('Gemini API key not configured in config.js.');
-
-    const arrayBuffer = await audioBlob.arrayBuffer();
-    const uint8 = new Uint8Array(arrayBuffer);
-    let binary = '';
-    const chunk = 8192;
-    for (let i = 0; i < uint8.length; i += chunk) {
-      binary += String.fromCharCode(...uint8.subarray(i, i + chunk));
-    }
-    const base64Audio = btoa(binary);
-
-    const seatNames = settings.mode === 3
-      ? ['East', 'South', 'West']
-      : ['East', 'South', 'West', 'North'];
-    const playerList = players.map((name, i) => `${i}: ${name} (${seatNames[i]})`).join(', ');
-
-    const prompt = `You are a mahjong scorekeeper. Listen to this audio and extract the round result.
-
-Players: ${playerList}
-Mode: ${settings.mode}-player mahjong
-Fan range: ${settings.minFan}–${settings.maxFan} (${settings.maxFan}+ = max/爆)
-
-The speaker will say who won (赢/win), how many fans (番), and whether it was self-draw (自摸) or discard (放炮/打出). They may also mention bonuses: flowers (花), flies (苍蝇), open kongs (明杠), closed kongs (暗杠).
-
-Match player names even if pronunciation varies. Return ONLY valid JSON, no explanation:
-{
-  "outcome": "self" | "discard" | "draw",
-  "winnerIdx": <0-${settings.mode - 1} or null if draw>,
-  "fan": <integer ${settings.minFan}-${settings.maxFan}>,
-  "discarderIdx": <0-${settings.mode - 1} or null>,
-  "bonuses": [{"playerIdx":0,"flowers":0,"flies":0,"openKongs":0,"closedKongs":0}]
-}`;
-
-    const resp = await fetch(`${GEMINI_URL}?key=${encodeURIComponent(apiKey)}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [
-          { inline_data: { mime_type: mimeRef.current, data: base64Audio } },
-          { text: prompt },
-        ]}],
-        generationConfig: { responseMimeType: 'application/json', temperature: 0.1 },
-      }),
-      signal: AbortSignal.timeout(30000),
+  async function parseAudio(blob) {
+    const audio = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
     });
-
-    if (!resp.ok) {
-      const errText = await resp.text().catch(() => resp.statusText);
-      throw new Error(`Gemini ${resp.status}: ${errText.slice(0, 200)}`);
-    }
-
-    const data = await resp.json();
-    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-    if (!text) throw new Error('Empty response from Gemini.');
-
-    let aiParsed;
-    try { aiParsed = JSON.parse(text); }
-    catch { throw new Error('Could not parse AI response. Try speaking more clearly.'); }
-
-    setParsed({
-      winnerIdx:    aiParsed.winnerIdx ?? null,
-      fan:          aiParsed.fan ?? settings.minFan,
-      outcome:      aiParsed.outcome || 'self',
-      discarderIdx: aiParsed.discarderIdx ?? null,
-      bonuses:      toRoundEntryBonuses(aiParsed.bonuses, settings.mode),
+    const { parsed: ai } = await mjApi('/ai/parse-audio', {
+      token: authToken, method: 'POST', signal: AbortSignal.timeout(45000),
+      body: { audio, mimeType: mimeRef.current, players, mode: settings.mode, minFan: settings.minFan, maxFan: settings.maxFan },
     });
+    setParsed({ ...ai, bonuses: ai.bonuses.map(b => ({ ...b, fedKongFeeders: {} })) });
     setPhase('review');
   }
 
@@ -198,13 +133,13 @@ Match player names even if pronunciation varies. Return ONLY valid JSON, no expl
           {phase === 'processing' && (
             <div style={{ textAlign: 'center', padding: '36px 0' }}>
               <div style={{ fontSize: 32, marginBottom: 14 }}>🎙→🧠</div>
-              <div style={{ fontSize: 14, color: 'var(--muted)' }}>Gemini is listening…</div>
+              <div style={{ fontSize: 14, color: 'var(--muted)' }}>Listening…</div>
             </div>
           )}
 
           {phase === 'review' && parsed && (
             <div>
-              <div style={{ fontSize: 10, color: 'var(--gold)', marginBottom: 18, textAlign: 'right', opacity: 0.8 }}>✦ Gemini parsed</div>
+              <div style={{ fontSize: 10, color: 'var(--gold)', marginBottom: 18, textAlign: 'right', opacity: 0.8 }}>✦ AI suggestion</div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 18 }}>
                 <div className="field-row">

@@ -41,7 +41,7 @@ function SummarySheet({ t, settings, players, rounds, onRematch, onClose }) {
               const cash = Math.round(p.v * pointValue * 100) / 100;
               return (
                 <div key={p.i} style={{
-                  flex: 1, background: 'var(--felt-2)', borderRadius: 12,
+                  flex: 1, background: 'rgba(0,0,0,0.22)', borderRadius: 12,
                   padding: '12px 8px', textAlign: 'center',
                   border: `1px solid ${rank === 0 ? p.color : 'var(--felt-line)'}`,
                   boxShadow: rank === 0 ? `0 0 16px ${p.color}30` : 'none',
@@ -82,7 +82,7 @@ function SummarySheet({ t, settings, players, rounds, onRematch, onClose }) {
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {txns.map((tx, idx) => (
                   <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: 10,
-                    background: 'var(--felt-2)', borderRadius: 10, padding: '10px 14px' }}>
+                    background: 'rgba(0,0,0,0.22)', borderRadius: 10, padding: '10px 14px' }}>
                     <div style={{ width: 10, height: 10, borderRadius: '50%', background: colors[tx.from], flexShrink: 0 }} />
                     <span style={{ fontWeight: 600, color: 'var(--red)', fontSize: 13 }}>{players[tx.from]}</span>
                     <span style={{ color: 'var(--muted)', fontSize: 12 }}>{t.settlementPays}</span>

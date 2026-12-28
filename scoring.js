@@ -1,3 +1,4 @@
+// Keep identical to backend/lib/scoring.js (checked by backend/test/unit.test.js)
 // Scoring engine for Malaysian Mahjong (3P + 4P)
 // Computes per-player point deltas for a round.
 //
@@ -30,7 +31,11 @@
 //   flowerPts, flyPts,
 // }
 
-window.MJ = (function () {
+(function (root, factory) {
+  const MJ = factory();
+  if (typeof module === 'object' && module.exports) module.exports = MJ;
+  else root.MJ = MJ;
+})(typeof window !== 'undefined' ? window : globalThis, function () {
   function effectiveFan(fan, settings) {
     return Math.min(Math.max(0, fan), settings.maxFan);
   }
@@ -240,4 +245,4 @@ window.MJ = (function () {
   const PLAYER_COLORS = ['#f4c430','#e05c5c','#5c9be0','#5ce08a','#b878e0','#e0965c','#5ce0d0','#e05caa'];
 
   return { computeDeltas, computeTotals, dealerForRound, computeDealerIdx, calcSettlement, fanToPoints, effectiveFan, PLAYER_COLORS };
-})();
+});

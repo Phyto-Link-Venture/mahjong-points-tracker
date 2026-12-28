@@ -21,10 +21,11 @@ function CollapsibleSection({ title, children, defaultOpen = false }) {
   );
 }
 
-function Setup({ t, lang, onStart, initial }) {
+function Setup({ t, lang, onStart, initial, friends, onAddFriend }) {
   const [mode, setMode] = useState(initial?.mode || 4);
   const seatLabels = (m) => m === 3 ? [t.east, t.south, t.west] : [t.east, t.south, t.west, t.north];
   const [names, setNames] = useState(initial?.names || ["", "", "", ""]);
+  const [ids, setIds] = useState(initial?.playerIds || [null, null, null, null]);   // account per seat, when picked
   const [playerColors, setPlayerColors] = useState(initial?.playerColors || MJ.PLAYER_COLORS.slice(0, 4));
   const [minFan, setMinFan] = useState(initial?.minFan ?? 5);
   const [maxFan, setMaxFan] = useState(initial?.maxFan ?? 10);
@@ -40,10 +41,29 @@ function Setup({ t, lang, onStart, initial }) {
 
   const seats = seatLabels(mode);
 
+  const people = friends ? [{ ...friends.me, me: true }, ...friends.friends] : [];
+  const seatOf = p => ids.slice(0, mode).indexOf(p.userId);
+  const known = i => people.some(p => p.userId === ids[i]);
+
+  function setSeat(i, name, id) {
+    setNames(n => Object.assign([...n], { [i]: name }));
+    setIds(v => Object.assign([...v], { [i]: id }));
+  }
+  function togglePerson(p) {
+    const at = seatOf(p);
+    if (at >= 0) return setSeat(at, '', null);
+    // A typed name that matches becomes that person's seat; otherwise use the first empty seat
+    const key = v => (v || '').replace(/\s+/g, '').toLowerCase();
+    let i = seats.findIndex((_, s) => !ids[s] && key(names[s]) === key(p.seatName));
+    if (i < 0) i = seats.findIndex((_, s) => !names[s]?.trim());
+    if (i >= 0) setSeat(i, p.seatName, p.userId);
+  }
+
   function start() {
     const playerNames = seats.map((s, i) => names[i]?.trim() || s);
     onStart({
       mode, names: playerNames,
+      playerIds: seats.map((_, i) => (known(i) ? ids[i] : null)),
       playerColors: playerColors.slice(0, mode),
       minFan: Number(minFan), maxFan: Number(maxFan),
       basePoint: Number(basePoint),
@@ -77,18 +97,34 @@ function Setup({ t, lang, onStart, initial }) {
 
       <div className="section">
         <div className="section-title">{t.players}</div>
+        {friends && (
+          <div style={{ marginBottom: 16 }}>
+            <div className="pv-sub" style={{ marginBottom: 8 }}>{t.suPick}</div>
+            <div className="chips" style={{ margin: 0 }}>
+              {people.map(p => {
+                const on = seatOf(p) >= 0;
+                const full = !on && seats.every((_, i) => names[i]?.trim()) && !seats.some((_, i) => !ids[i]);
+                return <button key={p.userId} aria-pressed={on} disabled={full} className={on ? 'active' : ''} onClick={() => togglePerson(p)}>{p.seatName}{p.me ? ` (${t.suYou})` : ''}</button>;
+              })}
+              <button onClick={onAddFriend}>{t.suAddFriend}</button>
+            </div>
+          </div>
+        )}
         {seats.map((s, i) => (
           <div key={i} style={{ marginBottom: 10 }}>
             <div className="player-input-row" style={{ marginBottom: 6 }}>
               <div className="seat-badge" style={{ borderBottom: `3px solid ${playerColors[i] || MJ.PLAYER_COLORS[i]}` }}>{s}</div>
-              <input
-                type="text"
-                placeholder={`${t.playerName} ${i + 1}`}
-                value={names[i] || ""}
-                onChange={(e) => { const n = [...names]; n[i] = e.target.value; setNames(n); }}
-              />
+              <div style={{ position: 'relative' }}>
+                <input
+                  type="text" style={{ width: '100%', paddingRight: known(i) ? 72 : undefined }} maxLength={40}
+                  placeholder={`${t.playerName} ${i + 1}`}
+                  value={names[i] || ""}
+                  onChange={(e) => setSeat(i, e.target.value, null)}
+                />
+                {known(i) && <span className="seat-linked">✓ {t.suLinked}</span>}
+              </div>
             </div>
-            <div style={{ display: 'flex', gap: 6, paddingLeft: 68 }}>
+            <div className="color-row">
               {MJ.PLAYER_COLORS.map((c, ci) => (
                 <button key={ci} className={"color-dot" + (playerColors[i] === c ? " selected" : "")}
                   style={{ background: c }}

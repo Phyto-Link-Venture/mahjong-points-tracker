@@ -5,6 +5,7 @@ const { OAuth2Client } = require('google-auth-library');
 const { body, validationResult } = require('express-validator');
 
 const prisma = require('../db');
+const audit = require('../lib/audit');
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
 function makeToken(user) {
@@ -34,7 +35,11 @@ router.post('/register', [
       return res.status(400).json({ error: 'Email already registered' });
     }
     const passwordHash = await bcrypt.hash(password, 10);
-    const user = await prisma.user.create({ data: { email, name, passwordHash } });
+    const user = await prisma.$transaction(async tx => {
+      const created = await tx.user.create({ data: { email, name, passwordHash } });
+      await audit(tx, req, { actorId: created.id, action: 'auth.register', resourceType: 'user', resourceId: created.id, summary: 'Created the account' });
+      return created;
+    });
     res.json({ token: makeToken(user), user: safeUser(user) });
   } catch (e) {
     console.error(e);
@@ -54,7 +59,12 @@ router.post('/login', [
   try {
     const user = await prisma.user.findUnique({ where: { email } });
     if (!user || !user.passwordHash) return res.status(400).json({ error: 'Invalid credentials' });
-    if (!await bcrypt.compare(password, user.passwordHash)) return res.status(400).json({ error: 'Invalid credentials' });
+    const log = (action, summary) => audit(prisma, req, { actorId: user.id, action, resourceType: 'user', resourceId: user.id, summary });
+    if (!await bcrypt.compare(password, user.passwordHash)) {
+      await log('auth.login_failed', 'Failed sign-in attempt');
+      return res.status(400).json({ error: 'Invalid credentials' });
+    }
+    await log('auth.login', 'Signed in');
     res.json({ token: makeToken(user), user: safeUser(user) });
   } catch {
     res.status(500).json({ error: 'Server error' });
@@ -72,7 +82,9 @@ router.post('/google', async (req, res) => {
       idToken: credential,
       audience: process.env.GOOGLE_CLIENT_ID,
     });
-    const { sub: googleId, email, name } = ticket.getPayload();
+    const { sub: googleId, email, email_verified: verified, name } = ticket.getPayload();
+    // Accounts are matched by email, so an unverified address could take over someone else's
+    if (!verified) return res.status(400).json({ error: 'Google email is not verified' });
 
     let user = await prisma.user.findUnique({ where: { googleId } });
     if (!user) {
@@ -81,6 +93,7 @@ router.post('/google', async (req, res) => {
         ? await prisma.user.update({ where: { id: byEmail.id }, data: { googleId } })
         : await prisma.user.create({ data: { email, name, googleId } });
     }
+    await audit(prisma, req, { actorId: user.id, action: 'auth.login', resourceType: 'user', resourceId: user.id, summary: 'Signed in with Google' });
     res.json({ token: makeToken(user), user: safeUser(user) });
   } catch (e) {
     console.error(e);

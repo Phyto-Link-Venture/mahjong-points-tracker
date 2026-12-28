@@ -1,0 +1,76 @@
+{
+  "latest": "2.0.0",
+  "minimumSupported": "1.0.0",
+  "releases": [
+    {
+      "version": "2.0.0",
+      "date": "2026-12-28",
+      "title": "Player profiles",
+      "items": [
+        {
+          "type": "feature",
+          "text": "Your own profile: win rate, deal-in rate, net points, opponents and recent games.",
+          "why": "Combines every game you played, whoever kept score.",
+          "textZh": "个人档案：胜率、放炮率、净得分、对手和最近对局。"
+        },
+        {
+          "type": "feature",
+          "text": "Profile links: send a player a link so they can claim their record with their own login.",
+          "textZh": "档案链接：把链接发给玩家，对方可用自己的账号领取记录。"
+        },
+        {
+          "type": "feature",
+          "text": "Friends: add people by link, QR or code, then tap them to seat them in a new match.",
+          "why": "Their stats build up by themselves, with no typing or spelling differences.",
+          "textZh": "好友：用链接、二维码或好友码添加，开新对局时点选即可入座。"
+        },
+        {
+          "type": "feature",
+          "text": "Restore deleted games, and go back to an earlier version of an edited game.",
+          "textZh": "可恢复已删除的对局，也可回到修改前的版本。"
+        },
+        {
+          "type": "feature",
+          "text": "Activity log, API keys with an MCP endpoint, and an assistant that answers questions about your stats.",
+          "textZh": "活动记录、API 密钥（含 MCP），以及可回答你数据问题的助手。"
+        },
+        {
+          "type": "improvement",
+          "text": "\"kx\", \"Kx\" and \"k x\" now count as the same player.",
+          "textZh": "“kx”、“Kx”和“k x”现在算同一位玩家。"
+        },
+        {
+          "type": "improvement",
+          "text": "Stats can be opened before starting a game.",
+          "textZh": "不必先开始对局也能查看统计。"
+        },
+        {
+          "type": "fix",
+          "text": "Recent form now follows final points. Before, almost every game showed as a loss.",
+          "textZh": "近期状态改为按最终得分计算，之前几乎每场都显示为负。"
+        },
+        {
+          "type": "fix",
+          "text": "Deleted games no longer come back after reopening the app, and a slow connection no longer creates duplicate games.",
+          "textZh": "已删除的对局不会在重新打开后再次出现，网络慢时也不会产生重复对局。"
+        },
+        {
+          "type": "fix",
+          "text": "The bottom bar no longer squeezes the record button or covers it with the undo message, and the chart shows full names.",
+          "textZh": "底部按钮不再被挤压或被撤销提示遮挡，走势图显示完整名字。"
+        },
+        {
+          "type": "fix",
+          "text": "Voice entry works again.",
+          "textZh": "语音录入恢复正常。"
+        },
+        {
+          "type": "security",
+          "text": "Sign-in attempts are rate limited, and the voice AI key is no longer sent to browsers.",
+          "textZh": "限制登录尝试次数，语音 AI 密钥不再发送到浏览器。"
+        }
+      ],
+      "titleZh": "玩家档案"
+    }
+  ]
+}

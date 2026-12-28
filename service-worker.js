@@ -1,55 +1,54 @@
-const CACHE = 'mahjong-v18';
-
-const BYPASS_HOSTS = [
-  'cdn.jsdelivr.net',
-  'unpkg.com',
-  'fonts.googleapis.com',
-  'fonts.gstatic.com',
-  'accounts.google.com',
-  'generativelanguage.googleapis.com',
-];
-
-const APP_FILES = [
-  '/', '/index.html', '/manifest.json',
-  '/config.js', '/i18n.js', '/scoring.js', '/styles.css',
-  '/app.jsx', '/auth-modal.jsx', '/chart.jsx', '/export.jsx',
-  '/fan-helper.jsx', '/game.jsx', '/review.jsx', '/round-entry.jsx',
-  '/settlement.jsx', '/setup.jsx', '/stats-view.jsx', '/summary.jsx',
-  '/tweaks-panel.jsx', '/voice-entry.jsx',
-  '/icon-192.png', '/icon-512.png',
-];
+// Network first, cache as the offline copy. Files under /assets/ have a hash in their name
+// and never change, so those come from the cache. No version number to bump by hand.
+const CACHE = 'mahjong-v19';
 
 self.addEventListener('install', e => {
-  e.waitUntil(
-    caches.open(CACHE).then(c => c.addAll(APP_FILES)).then(() => self.skipWaiting())
-  );
+  e.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    const page = await fetch('/', { cache: 'no-cache' });
+    if (!page.ok) throw new Error('install failed');
+    await cache.put('/', page.clone());
+    const urls = [...new Set([...(await page.text()).matchAll(/(?:src|href)="([^"]+)"/g)]
+      .map(m => new URL(m[1], self.location.origin)).filter(u => u.origin === self.location.origin).map(u => u.href))];   // addAll rejects duplicates
+    await cache.addAll(urls.map(u => new Request(u, { cache: 'no-cache' })));
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', e => {
-  e.waitUntil(
-    caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))
-    ).then(() => self.clients.claim())
-  );
+  e.waitUntil((async () => {
+    for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);
+    await self.clients.claim();
+  })());
 });
+
+async function networkFirst(request, key) {
+  const cache = await caches.open(CACHE);
+  try {
+    const timeout = (await cache.match(key)) ? AbortSignal.timeout(4000) : undefined;   // weak signal: use the copy
+    const res = await fetch(request.url, { cache: 'no-cache', signal: timeout });
+    if (res.ok) await cache.put(key, res.clone());
+    return res;
+  } catch (err) {
+    const cached = await cache.match(key);
+    if (cached) return cached;
+    throw err;
+  }
+}
 
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
-
-  // Never intercept API calls or external CDNs
-  if (url.pathname.startsWith('/api/') || BYPASS_HOSTS.includes(url.hostname)) return;
-
-  // Cache-first for app files, network fallback
-  e.respondWith(
-    caches.match(e.request).then(cached => {
+  if (e.request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
+  if (url.pathname.startsWith('/assets/')) {
+    e.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      const cached = await cache.match(e.request);
       if (cached) return cached;
-      return fetch(e.request).then(resp => {
-        if (resp.ok && e.request.method === 'GET') {
-          const clone = resp.clone();
-          caches.open(CACHE).then(c => c.put(e.request, clone));
-        }
-        return resp;
-      });
-    })
-  );
+      const res = await fetch(e.request);
+      if (res.ok) await cache.put(e.request, res.clone());
+      return res;
+    })());
+    return;
+  }
+  e.respondWith(networkFirst(e.request, e.request.mode === 'navigate' ? '/' : e.request));
 });

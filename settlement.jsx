@@ -42,7 +42,7 @@ function SettlementSheet({ t, players, rounds, settings, onClose }) {
               const pts = totals[i];
               const cash = Math.round(pts * pointValue * 100) / 100;
               return (
-                <div key={i} style={{ background: 'var(--felt-2)', borderRadius: 10, padding: '10px 8px', textAlign: 'center' }}>
+                <div key={i} style={{ background: 'rgba(0,0,0,0.22)', borderRadius: 10, padding: '10px 8px', textAlign: 'center' }}>
                   <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p}</div>
                   <div style={{ fontFamily: 'var(--mono)', fontWeight: 700, fontSize: 15, color: pts > 0 ? 'var(--green-pos)' : pts < 0 ? 'var(--red)' : 'var(--muted)' }}>
                     {pts > 0 ? '+' : ''}{pts}
@@ -64,7 +64,7 @@ function SettlementSheet({ t, players, rounds, settings, onClose }) {
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {txns.map((tx, idx) => (
-                <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'var(--felt-2)', borderRadius: 10, padding: '12px 16px' }}>
+                <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'rgba(0,0,0,0.22)', borderRadius: 10, padding: '12px 16px' }}>
                   <div style={{ flex: 1 }}>
                     <span style={{ fontWeight: 600, color: 'var(--red)' }}>{players[tx.from]}</span>
                     <span style={{ color: 'var(--muted)', fontSize: 12, margin: '0 8px' }}>{t.settlementPays}</span>

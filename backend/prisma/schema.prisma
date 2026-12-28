@@ -17,7 +17,14 @@ model User {
   emailVerifyToken  String?       @unique
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
+  friendCode        String?       @unique
   sessions          GameSession[]
+  friendsAsked      Friendship[]   @relation("asked")
+  friendsGot        Friendship[]   @relation("got")
+  linksAsPlayer     PlayerLink[]   @relation("linkPlayer")
+  linksAsOwner      PlayerLink[]   @relation("linkOwner")
+  invites           PlayerInvite[]
+  apiKeys           ApiKey[]
 }
 
 model GameSession {
@@ -31,7 +38,113 @@ model GameSession {
   startedAt DateTime @default(now())
   syncedAt  DateTime @default(now())
   updatedAt DateTime @updatedAt
+  deletedAt DateTime?
+  versions  SessionVersion[]
 
   @@index([userId])
   @@index([userId, startedAt])
+}
+
+// "In <owner>'s records, the player called <name> is <user>."
+model PlayerLink {
+  id        String   @id @default(cuid())
+  ownerId   String
+  owner     User     @relation("linkOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  nameKey   String
+  name      String
+  userId    String
+  user      User     @relation("linkPlayer", fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([ownerId, nameKey])
+  @@index([userId])
+}
+
+model Friendship {
+  id          String    @id @default(cuid())
+  pairKey     String    @unique // both user ids, sorted: one row per pair
+  requesterId String
+  requester   User      @relation("asked", fields: [requesterId], references: [id], onDelete: Cascade)
+  addresseeId String
+  addressee   User      @relation("got", fields: [addresseeId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+  acceptedAt  DateTime?
+
+  @@index([requesterId])
+  @@index([addresseeId])
+}
+
+model PlayerInvite {
+  id          String    @id @default(cuid())
+  token       String    @unique
+  ownerId     String
+  owner       User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  nameKey     String
+  name        String
+  createdAt   DateTime  @default(now())
+  expiresAt   DateTime
+  claimedById String?
+  claimedAt   DateTime?
+  revokedAt   DateTime?
+
+  @@index([ownerId, nameKey])
+}
+
+model SessionVersion {
+  id            String      @id @default(cuid())
+  sessionId     String
+  session       GameSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  versionNumber Int
+  snapshot      Json
+  changedById   String
+  changeNote    String?
+  changedAt     DateTime    @default(now())
+
+  @@unique([sessionId, versionNumber])
+}
+
+// Append-only: a database trigger rejects UPDATE and DELETE (see migrate.js).
+// No foreign key on purpose, so entries outlive the rows they describe.
+model ActivityLog {
+  id           String   @id @default(cuid())
+  createdAt    DateTime @default(now())
+  actorType    String
+  actorId      String?
+  ownerId      String?
+  action       String
+  resourceType String
+  resourceId   String?
+  summary      String
+  changes      Json?
+  ipAddress    String?
+  userAgent    String?
+
+  @@index([actorId, createdAt])
+  @@index([ownerId, createdAt])
+}
+
+model ApiKey {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  keyHash    String    @unique
+  prefix     String
+  scopes     Json
+  createdAt  DateTime  @default(now())
+  expiresAt  DateTime?
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+
+  @@index([userId])
+}
+
+model AiMessage {
+  id        String   @id @default(cuid())
+  userId    String
+  role      String
+  content   String
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
 }

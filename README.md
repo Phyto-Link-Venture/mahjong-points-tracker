@@ -51,3 +51,18 @@ Or serve locally:
 npx serve .
 # then open http://localhost:3000
 ```
+
+## Development
+
+- `npm install && npm run build` builds the site into `dist/` (what nginx serves). `index.html` also runs unbuilt, compiling JSX in the browser.
+- Backend tests: `cd backend && npm install && TEST_DATABASE_URL=postgresql://... npm test` (use an empty database).
+- New release: add it to `backend/release/changelog.json` and set the same version in `config.js`. Raise `minimumSupported` to force old apps to update.
+- `scoring.js` and `backend/lib/scoring.js` must stay identical (a test checks this).
+- Schema changes go in both `backend/prisma/schema.prisma` and `backend/migrate.js`, which runs on every start.
+
+## API and MCP
+
+Create a key in the app under account → API keys. Send it as `Authorization: Bearer mjk_...`.
+
+- REST under `/api/v1`: `GET /profile`, `/stats`, `/players`, `/sessions?limit=&before=`, `/sessions/:id`, `/sessions/:id/versions`, `/activity`. With the write scope: `POST /sessions`, `/players/rename`, `/sessions/:id/restore`, `/sessions/:id/revert`, `DELETE /sessions/:id`.
+- MCP (read-only) at `/api/mcp`: `get_my_profile`, `list_player_stats`, `list_sessions`, `get_session`.
