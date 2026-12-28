@@ -170,10 +170,10 @@ function Setup({ t, lang, onStart, initial, friends, onAddFriend }) {
         </div>
         <div className="field-row">
           <div>
-            <div className="label">{t.dealerHold}</div>
-            <div className="hint">{t.dealerHoldHint}</div>
+            <div className="label">{mode === 3 ? t.suWinnerDeals : t.dealerHold}</div>
+            <div className="hint">{mode === 3 ? t.suWinnerDealsHint : t.dealerHoldHint}</div>
           </div>
-          <button className={"toggle " + (dealerHold ? "on" : "")} onClick={() => setDealerHold(!dealerHold)} />
+          {mode === 4 && <button className={"toggle " + (dealerHold ? "on" : "")} onClick={() => setDealerHold(!dealerHold)} />}
         </div>
         <div className="field-row">
           <div>

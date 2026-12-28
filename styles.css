@@ -1099,3 +1099,11 @@ input:focus { border-color: var(--gold); }
 .badge.done span { filter: none; opacity: 1; }
 .badge.done small { color: var(--gold); }
 .badge i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--gold); }
+
+.bonus-table td:first-child:not([colspan]) { max-width: 72px; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 380px) {
+  .bonus-table th, .bonus-table td { padding-left: 2px; padding-right: 2px; }
+  .bonus-table td:first-child:not([colspan]) { max-width: 44px; }
+  .bonus-stepper button { width: 20px; padding: 0; }
+  .bonus-stepper .v { min-width: 14px; width: 14px; }
+}

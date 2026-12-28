@@ -30,7 +30,8 @@ function RoundEntry({ fanAi, t, settings, players, dealerIdx, initial, onSave, o
   const [showFanHelper, setShowFanHelper] = useStateRE(false);
   const [openLoserPicker, setOpenLoserPicker] = useStateRE(null);
 
-  const seatLabels = N === 3 ? [t.east, t.south, t.west] : [t.east, t.south, t.west, t.north];
+  const seatLabels = players.map((_, i) => [t.east, t.south, t.west, t.north][MJ.seatWind(i, dealerIdx, N)]);
+  const [nextDealerIdx, setNextDealerIdx] = useStateRE(initial?.nextDealerIdx ?? null);   // 3-player draw: who drew the last tile
 
   function bonusStep(i, key, delta) {
     const next = bonuses.map(b => ({ ...b }));
@@ -85,6 +86,7 @@ function RoundEntry({ fanAi, t, settings, players, dealerIdx, initial, onSave, o
       })),
       penaltyIdx: outcome === 'penalty' ? penaltyIdx : null,
       penaltyPoints: Number(penaltyPoints),
+      ...(outcome === 'draw' && N === 3 ? { nextDealerIdx } : {}),
       simpleMode,
       simple: simpleMode ? { winnerPays: simplePays } : null,
       notes,
@@ -113,6 +115,21 @@ function RoundEntry({ fanAi, t, settings, players, dealerIdx, initial, onSave, o
               </button>
             ))}
           </div>
+
+          {outcome === 'draw' && N === 3 && (
+            <div style={{ marginBottom: 18 }}>
+              <div className="section-title">{t.reLastDraw}</div>
+              <div className={"player-pick n" + N}>
+                {players.map((p, i) => (
+                  <button key={i} className={nextDealerIdx === i ? "active" : ""} aria-pressed={nextDealerIdx === i} onClick={() => setNextDealerIdx(nextDealerIdx === i ? null : i)}>
+                    <span className="seat-mini">{seatLabels[i]}{i === dealerIdx ? " · " + t.dealer : ""}</span>
+                    <span>{p}</span>
+                  </button>
+                ))}
+              </div>
+              <p className="pv-hint" style={{ margin: '8px 0 0' }}>{t.reLastDrawHint}</p>
+            </div>
+          )}
 
           {/* Winner */}
           {(outcome === 'self' || outcome === 'discard') && (
@@ -298,7 +315,6 @@ function RoundEntry({ fanAi, t, settings, players, dealerIdx, initial, onSave, o
                     {N === 3 && <th>{t.flies}</th>}
                     <th>{t.openKongs}</th>
                     <th>{t.closedKongs}</th>
-                    <th>{t.fedKongsCol}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -315,18 +331,10 @@ function RoundEntry({ fanAi, t, settings, players, dealerIdx, initial, onSave, o
                             </div>
                           </td>
                         ))}
-                        {/* Fed Kong column: shows total, editing done in expanded row */}
-                        <td>
-                          {getFedKongsTotal(i) > 0 ? (
-                            <span style={{ fontFamily: 'var(--mono)', fontSize: 13, color: 'var(--cream)' }}>{getFedKongsTotal(i)}</span>
-                          ) : (
-                            <span style={{ color: 'var(--muted)', fontSize: 13 }}>—</span>
-                          )}
-                        </td>
                       </tr>
                       {/* Per-feeder fed kong steppers */}
                       <tr>
-                        <td colSpan={N === 3 ? 6 : 5} style={{ paddingTop: 0, paddingBottom: 8 }}>
+                        <td colSpan={N === 3 ? 5 : 4} style={{ paddingTop: 0, paddingBottom: 8 }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', paddingTop: 2 }}>
                             <span style={{ color: 'var(--muted)', fontSize: 11, whiteSpace: 'nowrap' }}>↳ {t.fedKongsHint2}:</span>
                             {players.map((pp, j) => j === i ? null : (
@@ -390,7 +398,7 @@ function RoundEntry({ fanAi, t, settings, players, dealerIdx, initial, onSave, o
       {showFanHelper && (
         <FanHelper
           ai={fanAi}
-          seat={winnerIdx != null ? winnerIdx + 1 : 1}
+          seat={winnerIdx != null ? MJ.seatWind(winnerIdx, dealerIdx, N) + 1 : 1}
           t={t}
           settings={settings}
           onUse={(f) => { setFan(f); setShowFanHelper(false); }}

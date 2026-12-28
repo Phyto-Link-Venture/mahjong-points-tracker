@@ -947,8 +947,8 @@ function WatchView({ t, sessionId, lang, setLang, onBack }) {
   const { mode, players, rounds, settings } = session;
   const N = mode;
   const totals = MJ.computeTotals(rounds, settings);
-  const seatLabels = N === 3 ? [t.east, t.south, t.west] : [t.east, t.south, t.west, t.north];
   const dealerIdx = MJ.computeDealerIdx(rounds, settings, rounds.length);
+  const seatLabels = players.map((_, i) => [t.east, t.south, t.west, t.north][MJ.seatWind(i, dealerIdx, N)]);
 
   return (
     <div className="app">

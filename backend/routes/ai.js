@@ -28,13 +28,14 @@ const AUDIO_TYPES = ['audio/webm', 'audio/ogg', 'audio/mp4'];
 router.post('/parse-audio', requireAuth, wrap(async (req, res) => {
   if (!enabled()) throw new HttpError(503, 'Voice entry is not set up on the server', 'ai_off');
   const { audio, mimeType, players, mode, minFan, maxFan } = req.body;
+  const dealer = [0, 1, 2, 3].includes(req.body.dealerIdx) && req.body.dealerIdx < mode ? req.body.dealerIdx : 0;   // the dealer sits East
   if (typeof audio !== 'string' || !audio || !AUDIO_TYPES.includes(mimeType)) throw new HttpError(400, 'Invalid audio');
   if (![3, 4].includes(mode) || !Array.isArray(players) || players.length !== mode) throw new HttpError(400, 'Invalid players');
   const min = Number(minFan) || 1, max = Number(maxFan) || 10;
 
   const prompt = `You are a mahjong scorekeeper. Listen to this audio and extract the round result.
 
-Players: ${players.map((p, i) => `${i}: ${String(p).slice(0, 40)} (${SEATS[i]})`).join(', ')}
+Players: ${players.map((p, i) => `${i}: ${String(p).slice(0, 40)} (${SEATS[(i - dealer + mode) % mode]})`).join(', ')}
 Mode: ${mode}-player mahjong
 Fan range: ${min}-${max} (${max}+ = max/爆)
 

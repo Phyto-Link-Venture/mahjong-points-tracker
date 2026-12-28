@@ -16,13 +16,13 @@ function useSessionTimer(startedAt) {
 function Game({ t, settings, players, rounds, onAddRound, onShowReview, onShowExport, onShowSettings, onNewSession, onLangToggle, lang }) {
   const N = settings.mode;
   const totals = MJ.computeTotals(rounds, settings);
-  const seatLabels = N === 3 ? [t.east, t.south, t.west] : [t.east, t.south, t.west, t.north];
   const dealerIdx = MJ.computeDealerIdx(rounds, settings, rounds.length);
+  const seatLabels = players.map((_, i) => [t.east, t.south, t.west, t.north][MJ.seatWind(i, dealerIdx, N)]);
   const colors = settings.playerColors || MJ.PLAYER_COLORS.slice(0, N);
   const elapsed = useSessionTimer(settings.startedAt);
   // Check if dealer won last round (hold in progress)
   const lastRound = rounds[rounds.length - 1];
-  const dealerHolding = settings.dealerHold && lastRound &&
+  const dealerHolding = (settings.dealerHold || N === 3) && lastRound &&
     (lastRound.outcome === 'self' || lastRound.outcome === 'discard') &&
     lastRound.winnerIdx === MJ.computeDealerIdx(rounds, settings, rounds.length - 1);
 

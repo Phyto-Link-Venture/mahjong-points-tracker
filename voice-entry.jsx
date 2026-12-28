@@ -76,7 +76,7 @@ function VoiceEntry({ t, settings, players, dealerIdx, authToken, onParsed, onCl
     });
     const { parsed: ai } = await mjApi('/ai/parse-audio', {
       token: authToken, method: 'POST', signal: AbortSignal.timeout(45000),
-      body: { audio, mimeType: mimeRef.current, players, mode: settings.mode, minFan: settings.minFan, maxFan: settings.maxFan },
+      body: { audio, mimeType: mimeRef.current, players, dealerIdx, mode: settings.mode, minFan: settings.minFan, maxFan: settings.maxFan },
     });
     setParsed({ ...ai, bonuses: ai.bonuses.map(b => ({ ...b, fedKongFeeders: {} })) });
     setPhase('review');
@@ -88,9 +88,7 @@ function VoiceEntry({ t, settings, players, dealerIdx, authToken, onParsed, onCl
     setPhase('idle');
   }
 
-  const seatLabels = settings.mode === 3
-    ? [t.east, t.south, t.west]
-    : [t.east, t.south, t.west, t.north];
+  const seatLabels = players.map((_, i) => [t.east, t.south, t.west, t.north][MJ.seatWind(i, dealerIdx, settings.mode)]);
 
   const hasAnyStat = parsed?.bonuses?.some(b => b.flowers || b.flies || b.openKongs || b.closedKongs);
 

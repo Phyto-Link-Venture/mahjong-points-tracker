@@ -1,7 +1,30 @@
 {
-  "latest": "2.3.0",
+  "latest": "2.4.0",
   "minimumSupported": "1.0.0",
   "releases": [
+    {
+      "version": "2.4.0",
+      "date": "2026-12-28",
+      "title": "The winner is East",
+      "titleZh": "赢家坐东",
+      "items": [
+        {
+          "type": "feature",
+          "text": "In 3-player games the winner becomes East for the next round, and the other seats move with them. After a draw, pick who drew the last tile.",
+          "textZh": "三人麻将中，赢家下一局自动坐东做庄，其他人的座位跟着换；流局时可选谁摸了最后一张牌。"
+        },
+        {
+          "type": "fix",
+          "text": "The fan calculator uses the winner's seat for that round when counting flowers.",
+          "textZh": "番数计算器按赢家当局的座位计算花番。"
+        },
+        {
+          "type": "fix",
+          "text": "The bonus table no longer runs off the edge of a phone screen.",
+          "textZh": "加分表格不再超出手机屏幕。"
+        }
+      ]
+    },
     {
       "version": "2.3.0",
       "date": "2026-12-28",

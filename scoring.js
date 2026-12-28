@@ -202,7 +202,17 @@
 
   // Dealer for a given round index (0-based), respecting dealer-hold rule.
   // roundIdx === rounds.length means "next round" (current dealer before recording).
+  // Malaysian 3-player: the winner deals next. After a draw it is whoever drew the last tile
+  // (round.nextDealerIdx, when recorded); otherwise the dealer stays.
   function computeDealerIdx(rounds, settings, roundIdx) {
+    if (settings.mode === 3) {
+      let dealer = 0;
+      for (const r of rounds.slice(0, roundIdx)) {
+        const next = r.outcome === 'self' || r.outcome === 'discard' ? r.winnerIdx : r.outcome === 'draw' ? r.nextDealerIdx : null;
+        if (next === 0 || next === 1 || next === 2) dealer = next;
+      }
+      return dealer;
+    }
     if (!settings.dealerHold) return dealerForRound(roundIdx + 1, settings.mode);
     let dealer = 0;
     for (let i = 0; i < roundIdx && i < rounds.length; i++) {
@@ -244,5 +254,10 @@
   // Player color palette — 8 distinct colors that read well on dark felt
   const PLAYER_COLORS = ['#f4c430','#e05c5c','#5c9be0','#5ce08a','#b878e0','#e0965c','#5ce0d0','#e05caa'];
 
-  return { computeDeltas, computeTotals, dealerForRound, computeDealerIdx, calcSettlement, fanToPoints, effectiveFan, PLAYER_COLORS };
+  // The dealer is always East (0); the next player in turn is South (1), and so on
+  function seatWind(playerIdx, dealerIdx, mode) {
+    return (playerIdx - dealerIdx + mode) % mode;
+  }
+
+  return { seatWind, computeDeltas, computeTotals, dealerForRound, computeDealerIdx, calcSettlement, fanToPoints, effectiveFan, PLAYER_COLORS };
 });
